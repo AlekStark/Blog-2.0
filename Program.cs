@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
+using System.Text.Json;
 
 namespace Blog;
 
@@ -15,14 +16,6 @@ public class Program
 
         // Add services to the container.
         builder.Services.AddControllersWithViews();
-        
-        builder.Services.AddScoped<AdminOnlyFilter>();
-
-        /*builder.Services.AddControllers(options =>
-        {
-            // Глобальный фильтр: только для админа
-            options.Filters.Add(new AdminOnlyFilter());
-        });*/
 
         builder.Services.AddDbContext<BlogContext>(options =>
             options.UseSqlite("Data Source=blog.db"));
@@ -33,12 +26,33 @@ public class Program
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
                     ValidateIssuerSigningKey = true,
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(
-                        builder.Configuration.GetSection("AppSettings:Token").Value)),
+                    IssuerSigningKey = new SymmetricSecurityKey(
+                        Encoding.UTF8.GetBytes(builder.Configuration.GetSection("AppSettings:Token").Value)),
                     ValidateIssuer = false,
                     ValidateAudience = false
                 };
             });
+
+        builder.Services.AddControllers(options =>
+        {
+            options.Filters.Add<CustomForbidFilter>();
+        });
+        builder.Services.AddTransient<CustomForbidFilter>();
+
+        builder.Services.AddAuthorization(options =>
+        {
+            options.AddPolicy("AuthenticatedUser", policy =>
+                policy.RequireAuthenticatedUser());
+
+            options.AddPolicy("UserOrModerator", policy =>
+                policy.RequireRole("Пользователь", "Модератор"));
+
+            options.AddPolicy("ModeratorOnly", policy =>
+                policy.RequireRole("Модератор"));
+
+            options.AddPolicy("AdminOrModerator", policy =>
+                policy.RequireRole("Администратор", "Модератор"));
+        });
 
         var app = builder.Build();
 
@@ -46,7 +60,6 @@ public class Program
         if (!app.Environment.IsDevelopment())
         {
             app.UseExceptionHandler("/Home/Error");
-            // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
             app.UseHsts();
         }
 
@@ -55,6 +68,30 @@ public class Program
 
         app.UseAuthentication();
         app.UseAuthorization();
+
+        // ⚠️ ВАЖНО: Middleware обработки ошибок должен идти ДО MapControllers!
+        // Но ПОСЛЕ UseAuthentication/UseAuthorization, чтобы они успели отработать
+        app.Use(async (context, next) =>
+        {
+            await next();
+
+            // Проверяем, не начат ли уже ответ
+            if (!context.Response.HasStarted)
+            {
+                if (context.Response.StatusCode == StatusCodes.Status403Forbidden)
+                {
+                    context.Response.ContentType = "application/json";
+                    var result = JsonSerializer.Serialize(new { message = "Доступ запрещён" });
+                    await context.Response.WriteAsync(result);
+                }
+                else if (context.Response.StatusCode == StatusCodes.Status401Unauthorized)
+                {
+                    context.Response.ContentType = "application/json";
+                    var result = JsonSerializer.Serialize(new { message = "Требуется аутентификация" });
+                    await context.Response.WriteAsync(result);
+                }
+            }
+        });
 
         app.MapStaticAssets();
         app.MapControllerRoute(

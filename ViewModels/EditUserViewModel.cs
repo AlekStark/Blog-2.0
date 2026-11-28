@@ -22,6 +22,6 @@ namespace Blog.ViewModels;
         public string Password { get; set; }
 
         [Display(Name = "Роль (опционально)")]
-        public string Role { get; set; }
+        public string? Role { get; set; }
     }
 

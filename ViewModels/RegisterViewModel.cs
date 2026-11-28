@@ -20,5 +20,5 @@ public class RegisterViewModel
     public string Password { get; set; }
 
     [Display(Name = "Роль")]
-    public string Role { get; set; }
+    public string? Role { get; set; } = "Пользователь";
 }

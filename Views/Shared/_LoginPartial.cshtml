@@ -1,0 +1,38 @@
+﻿@using Microsoft.AspNetCore.Identity
+@inject SignInManager<User> SignInManager
+@inject UserManager<User> UserManager
+
+<ul class="navbar-nav ms-auto">
+    @if (SignInManager.IsSignedIn(User))
+    {
+        <!-- Пользователь авторизован -->
+        <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle" href="#" id="userMenu" data-bs-toggle="dropdown"
+               aria-expanded="false">
+                <i class="bi bi-person-circle me-1"></i>
+                @(User.Identity?.Name ?? "Профиль")
+            </a>
+            <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userMenu">
+                <li><a class="dropdown-item" asp-controller="Profile" asp-action="Index">Мой профиль</a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li>
+                    <form asp-controller="Auth" asp-action="Logout" method="post" class="dropdown-item p-0">
+                        <button type="submit" class="btn btn-link text-danger w-100 text-start">
+                            Выйти
+                        </button>
+                    </form>
+                </li>
+            </ul>
+        </li>
+    }
+    else
+    {
+        <!-- Гость -->
+        <li class="nav-item">
+            <a class="nav-link" asp-controller="Auth" asp-action="Login">Войти</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link" asp-controller="Auth" asp-action="Register">Регистрация</a>
+        </li>
+    }
+</ul>
