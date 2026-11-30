@@ -19,6 +19,10 @@ public class RegisterViewModel
     [Display(Name = "Пароль")]
     public string Password { get; set; }
 
+    [Compare("Password", ErrorMessage = "Пароли не совпадают")]
+    [DataType(DataType.Password)] 
+    public string ConfirmPassword { get; set; } = "";
+
     [Display(Name = "Роль")]
     public string? Role { get; set; } = "Пользователь";
 }

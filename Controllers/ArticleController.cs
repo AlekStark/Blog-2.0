@@ -11,8 +11,8 @@ using System.Security.Claims;
 
 namespace Blog.Controllers
 {
-    [ApiController]
-    [Route("api/[controller]")]
+    //[ApiController]
+    //[Route("api/[controller]")]
     public class ArticlesController : ControllerBase
     {
         private readonly BlogContext _context;

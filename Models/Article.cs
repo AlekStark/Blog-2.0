@@ -9,19 +9,19 @@ public class Article
 
     [Required]
     [StringLength(200)]
-    public string Title { get; set; }
+    public required string Title { get; set; }
 
     [Required]
-    public string Content { get; set; }
+    public required string Content { get; set; }
 
     // Внешний ключ на пользователя-автора
     public int AuthorId { get; set; }
 
     // Навигационное свойство
-    public User Author { get; set; }
+    public required User Author { get; set; }
 
     // Связь с тегами
-    public ICollection<ArticleTag> ArticleTags { get; set; } = new List<ArticleTag>();
+    public ICollection<ArticleTag> ArticleTags { get; set; } = [];
 
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }

@@ -10,8 +10,8 @@ using System.Text;
 
 namespace Blog.Controllers;
 
-[ApiController]
-[Route("api/[controller]")]
+//[ApiController]
+//[Route("auth/[controller]")]
 public class AuthController : ControllerBase
 {
     private readonly BlogContext _context;

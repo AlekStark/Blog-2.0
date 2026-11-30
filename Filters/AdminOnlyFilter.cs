@@ -8,7 +8,7 @@ public class AdminOnlyFilter : IAuthorizationFilter
 {
     public void OnAuthorization(AuthorizationFilterContext context)
     {
-        if (!context.HttpContext.User.Identity.IsAuthenticated ||
+        if (context.HttpContext.User?.Identity?.IsAuthenticated != true ||
             !context.HttpContext.User.IsInRole("Администратор"))
         {
             context.Result = new ForbidResult();

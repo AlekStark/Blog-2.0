@@ -3,6 +3,6 @@
 public class Role
 {
     public int Id { get; set; }
-    public string Name { get; set; }
-    public ICollection<UserRole> UserRoles { get; set; }
+    public required string Name { get; set; }
+    public required ICollection<UserRole> UserRoles { get; set; }
 }

@@ -1,3 +1,4 @@
 <Solution>
+  <Project Path="../Blog.DataLayer/Blog.DataLayer.csproj" Id="14a0af2f-0762-4e68-b53a-60aee9f66cc6" />
   <Project Path="Blog.csproj" />
 </Solution>

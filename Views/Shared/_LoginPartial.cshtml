@@ -1,25 +1,29 @@
-﻿@using Microsoft.AspNetCore.Identity
-@inject SignInManager<User> SignInManager
-@inject UserManager<User> UserManager
+﻿@using System.Security.Claims
 
 <ul class="navbar-nav ms-auto">
-    @if (SignInManager.IsSignedIn(User))
+    @{
+        // Получаем данные текущего пользователя из JWT-токена
+        var currentUserId = Context.User?.FindFirstValue(ClaimTypes.NameIdentifier);
+        bool isAuthenticated = !string.IsNullOrEmpty(currentUserId);
+        bool isAdmin = Context.User?.IsInRole("Администратор") == true;
+        bool isModerator = Context.User?.IsInRole("Модератор") == true;
+    }
+
+    @if (isAuthenticated)
     {
-        <!-- Пользователь авторизован -->
+        <!-- Выпадающее меню авторизованного пользователя -->
         <li class="nav-item dropdown">
-            <a class="nav-link dropdown-toggle" href="#" id="userMenu" data-bs-toggle="dropdown"
-               aria-expanded="false">
+            <a class="nav-link dropdown-toggle" href="#" id="userMenu"
+               data-bs-toggle="dropdown" aria-expanded="false">
                 <i class="bi bi-person-circle me-1"></i>
-                @(User.Identity?.Name ?? "Профиль")
+                @(Context.User?.Identity?.Name ?? "Профиль")
             </a>
             <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userMenu">
                 <li><a class="dropdown-item" asp-controller="Profile" asp-action="Index">Мой профиль</a></li>
                 <li><hr class="dropdown-divider"></li>
                 <li>
                     <form asp-controller="Auth" asp-action="Logout" method="post" class="dropdown-item p-0">
-                        <button type="submit" class="btn btn-link text-danger w-100 text-start">
-                            Выйти
-                        </button>
+                        <button type="submit" class="btn btn-link text-danger w-100 text-start">Выйти</button>
                     </form>
                 </li>
             </ul>
@@ -27,12 +31,8 @@
     }
     else
     {
-        <!-- Гость -->
-        <li class="nav-item">
-            <a class="nav-link" asp-controller="Auth" asp-action="Login">Войти</a>
-        </li>
-        <li class="nav-item">
-            <a class="nav-link" asp-controller="Auth" asp-action="Register">Регистрация</a>
-        </li>
+        <!-- Ссылки для гостей -->
+        <li class="nav-item"><a class="nav-link" asp-controller="Auth" asp-action="Login">Войти</a></li>
+        <li class="nav-item"><a class="nav-link" asp-controller="Auth" asp-action="Register">Регистрация</a></li>
     }
 </ul>

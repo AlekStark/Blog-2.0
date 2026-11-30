@@ -12,8 +12,9 @@ using System.Threading.Tasks;
 
 namespace Blog.Controllers
 {
-    [ApiController]
-    [Route("api/[controller]")]
+    //[ApiController]
+    //[Route("api/[controller]")]
+    [Route("auth")]
     public class UsersController : ControllerBase
     {
         private readonly BlogContext _context;
