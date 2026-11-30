@@ -59,8 +59,10 @@ public class AuthController : ControllerBase
             claims.Add(new Claim(ClaimTypes.Role, userRole.Role.Name));
         }
 
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(
-            _configuration.GetSection("AppSettings:Token").Value));
+        var tokenKey = _configuration.GetValue<string>("AppSettings:Token")
+            ?? throw new InvalidOperationException("Ключ AppSettings:Token не настроен в appsettings.json!");
+
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(tokenKey));
 
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256Signature);
 

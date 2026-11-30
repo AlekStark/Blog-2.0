@@ -18,7 +18,7 @@ public class Article
     public int AuthorId { get; set; }
 
     // Навигационное свойство
-    public required User Author { get; set; }
+    public User? Author { get; set; }
 
     // Связь с тегами
     public ICollection<ArticleTag> ArticleTags { get; set; } = [];

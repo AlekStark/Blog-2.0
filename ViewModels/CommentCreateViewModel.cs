@@ -5,7 +5,7 @@ namespace Blog.ViewModels;
 public class CommentCreateViewModel
 {
     [Required]
-    public string Content { get; set; }
+    public required string Content { get; set; }
 
     [Required]
     public int ArticleId { get; set; }

@@ -11,8 +11,7 @@ using System.Security.Claims;
 
 namespace Blog.Controllers
 {
-    //[ApiController]
-    //[Route("api/[controller]")]
+    [Route("api/[controller]")]
     public class ArticlesController : ControllerBase
     {
         private readonly BlogContext _context;
@@ -24,14 +23,14 @@ namespace Blog.Controllers
         /// <summary>
         /// POST: api/Article — создание статьи
         /// </summary>
-        [Authorize(Policy = "UserOrModerator")] // любой вошедший пользователь или модератор
+        [Authorize(Policy = "UserOrModerator")]
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] ArticleCreateViewModel model)
         {
             if (!ModelState.IsValid)
                 return BadRequest(new { message = "Некорректные данные" });
 
-            // Получаем id текущего пользователя из токена
+            // Получаем id текущего пользователя из токена ДО обращения к БД
             var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (string.IsNullOrEmpty(currentUserId))
                 return Unauthorized(new { message = "Требуется аутентификация" });
@@ -44,18 +43,14 @@ namespace Blog.Controllers
                 return BadRequest(ModelState);
             }
 
-            // Проверка прав: 
-            // - обычный пользователь может создавать статьи ТОЛЬКО от своего имени
-            // - модератор/админ может создавать статьи от любого автора
+            // Проверка прав ДО выполнения остальных операций
             bool isAdminOrModerator = User.IsInRole("Администратор") || User.IsInRole("Модератор");
             bool isOwner = author.Id.ToString() == currentUserId;
 
             if (!isAdminOrModerator && !isOwner)
-            {
-                return Forbid(); // Твой фильтр вернёт { "message": "Доступ запрещён" }, 403
-            }
+                return Forbid(); // Доступ запрещён - запрос к тегам не выполняется!
 
-            // Обработка тегов: если TagIds не null и не пуст — ищем теги, иначе создаём статью без тегов
+            // Обработка тегов только если права есть
             List<Tag> tags = new List<Tag>();
             if (model.TagIds != null && model.TagIds.Any())
             {
@@ -63,7 +58,6 @@ namespace Blog.Controllers
                     .Where(t => model.TagIds.Contains(t.Id))
                     .ToListAsync();
 
-                // Проверяем, что все указанные теги найдены
                 if (tags.Count != model.TagIds.Distinct().Count())
                 {
                     ModelState.AddModelError("TagIds", "Один или несколько тегов не найдены");
@@ -99,31 +93,38 @@ namespace Blog.Controllers
             if (!ModelState.IsValid)
                 return BadRequest(new { message = "Некорректные данные" });
 
-            var article = await _context.Articles.FindAsync(id);
-            if (article == null)
-                return NotFound(new { message = "Статья не найдена" });
-
-            // Получаем id текущего пользователя из токена
+            // Получаем id текущего пользователя ДО загрузки статьи
             var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (string.IsNullOrEmpty(currentUserId))
                 return Unauthorized(new { message = "Требуется аутентификация" });
 
-            // Проверка прав: владелец ИЛИ модератор/админ
-            bool isOwner = article.AuthorId.ToString() == currentUserId;
-            bool isModeratorOrAdmin = User.IsInRole("Модератор") || User.IsInRole("Администратор");
+            // Проверка существования статьи и прав доступа в одном запросе
+            var article = await _context.Articles
+                .Where(a => a.Id == id)
+                .Select(a => new
+                {
+                    Article = a,
+                    IsOwner = a.AuthorId.ToString() == currentUserId,
+                    IsAdminOrModerator = User.IsInRole("Администратор") || User.IsInRole("Модератор")
+                })
+                .FirstOrDefaultAsync();
 
-            if (!isOwner && !isModeratorOrAdmin)
-                return Forbid(); // Твой фильтр вернёт { "message": "Доступ запрещён" }, 403
+            if (article == null)
+                return NotFound(new { message = "Статья не найдена" });
 
-            // Обновляем только заголовок и содержимое
-            article.Title = model.Title;
-            article.Content = model.Content;
-            article.UpdatedAt = DateTime.UtcNow;
+            // Проверка прав ДО обновления
+            if (!article.IsAdminOrModerator && !article.IsOwner)
+                return Forbid();
 
-            _context.Articles.Update(article);
+            // Теперь безопасно обновляем
+            article.Article.Title = model.Title;
+            article.Article.Content = model.Content;
+            article.Article.UpdatedAt = DateTime.UtcNow;
+
+            _context.Articles.Update(article.Article);
             await _context.SaveChangesAsync();
 
-            return Ok(new { message = "Статья успешно обновлена", articleId = article.Id });
+            return Ok(new { message = "Статья успешно обновлена", articleId = article.Article.Id });
         }
 
         /// <summary>
@@ -132,23 +133,29 @@ namespace Blog.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(int id)
         {
-            var article = await _context.Articles.FindAsync(id);
-            if (article == null)
-                return NotFound(new { message = "Статья не найдена" });
-
-            // Получаем id текущего пользователя из токена
+            // Получаем id текущего пользователя ДО загрузки статьи
             var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (string.IsNullOrEmpty(currentUserId))
                 return Unauthorized(new { message = "Требуется аутентификация" });
 
-            // Проверка прав: владелец ИЛИ модератор/админ
-            bool isOwner = article.AuthorId.ToString() == currentUserId;
-            bool isModeratorOrAdmin = User.IsInRole("Модератор") || User.IsInRole("Администратор");
+            // Проверка существования статьи и прав доступа в одном запросе
+            var article = await _context.Articles
+                .Where(a => a.Id == id)
+                .Select(a => new
+                {
+                    Article = a,
+                    IsOwner = a.AuthorId.ToString() == currentUserId,
+                    IsAdminOrModerator = User.IsInRole("Администратор") || User.IsInRole("Модератор")
+                })
+                .FirstOrDefaultAsync();
 
-            if (!isOwner && !isModeratorOrAdmin)
-                return Forbid(); // Твой фильтр вернёт { "message": "Доступ запрещён" }, 403
+            if (article == null)
+                return NotFound(new { message = "Статья не найдена" });
 
-            _context.Articles.Remove(article);
+            if (!article.IsAdminOrModerator && !article.IsOwner)
+                return Forbid();
+
+            _context.Articles.Remove(article.Article);
             await _context.SaveChangesAsync();
 
             return Ok(new { message = "Статья успешно удалена", articleId = id });
@@ -172,9 +179,9 @@ namespace Blog.Controllers
                     a.Content,
                     Author = a.Author != null ? new
                     {
-                        a.Author.Id,
-                        a.Author.Username,
-                        a.Author.Email
+                        Id = a.Author.Id,
+                        Username = a.Author.Username,
+                        Email = a.Author.Email
                     } : null,
                     Tags = a.ArticleTags.Select(at => new
                     {
@@ -196,7 +203,7 @@ namespace Blog.Controllers
         [HttpGet("author/{authorId}")]
         public async Task<IActionResult> GetByAuthor(int authorId)
         {
-            // Проверяем существование автора
+            // Проверяем существование автора ДО загрузки статей
             var authorExists = await _context.Users.AnyAsync(u => u.Id == authorId);
             if (!authorExists)
                 return NotFound(new { message = "Автор не найден" });

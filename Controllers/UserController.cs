@@ -12,8 +12,6 @@ using System.Threading.Tasks;
 
 namespace Blog.Controllers
 {
-    //[ApiController]
-    //[Route("api/[controller]")]
     [Route("auth")]
     public class UsersController : ControllerBase
     {
@@ -44,7 +42,6 @@ namespace Blog.Controllers
                 return BadRequest(ModelState);
             }
 
-            // Хешируем пароль
             var (salt, passwordHash) = PasswordHasher.HashPassword(model.Password);
 
             var user = new User
@@ -56,7 +53,6 @@ namespace Blog.Controllers
                 UserRoles = new List<UserRole>()
             };
 
-            // Присваиваем роль "Пользователь" по умолчанию
             var defaultRole = await _context.Roles.FirstOrDefaultAsync(r => r.Name == "Пользователь");
             if (defaultRole != null)
             {
@@ -82,6 +78,19 @@ namespace Blog.Controllers
             if (!ModelState.IsValid)
                 return BadRequest(new { message = "Некорректные данные" });
 
+            // Получаем id текущего пользователя из токена ДО обращения к БД
+            var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(currentUserId))
+                return Unauthorized(new { message = "Требуется аутентификация" });
+
+            bool isAdmin = User.IsInRole("Администратор");
+            bool isOwner = int.Parse(currentUserId) == id;
+
+            // Проверка прав ДО загрузки пользователя из БД
+            if (!isAdmin && !isOwner)
+                return Forbid(); // Доступ запрещён - запрос к БД не выполняется!
+
+            // Теперь загружаем пользователя для обновления
             var user = await _context.Users
                 .Include(u => u.UserRoles)
                 .ThenInclude(ur => ur.Role)
@@ -89,17 +98,6 @@ namespace Blog.Controllers
 
             if (user == null)
                 return NotFound(new { message = "Пользователь не найден" });
-
-            // Получаем id текущего пользователя из токена
-            var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (string.IsNullOrEmpty(currentUserId))
-                return Unauthorized(new { message = "Требуется аутентификация" });
-
-            bool isAdmin = User.IsInRole("Администратор");
-            bool isOwner = user.Id.ToString() == currentUserId;
-
-            if (!isAdmin && !isOwner)
-                return Forbid(); // Твой фильтр вернёт { "message": "Доступ запрещён" }, 403
 
             // Проверяем уникальность логина и email (кроме текущего пользователя)
             if (await _context.Users.AnyAsync(u => u.Username == model.Username && u.Id != id))
@@ -114,22 +112,20 @@ namespace Blog.Controllers
                 return BadRequest(ModelState);
             }
 
-            // Обновляем данные пользователя
+            // Обновляем данные
             user.Username = model.Username;
             user.Email = model.Email;
 
-            // Если пришёл новый пароль — хешируем и сохраняем
             if (!string.IsNullOrEmpty(model.Password))
             {
                 var (_, passwordHash) = PasswordHasher.HashPassword(model.Password);
                 user.PasswordHash = passwordHash;
             }
 
-            // Обновляем роль, если она изменилась (только админ может менять роль)
             if (!string.IsNullOrEmpty(model.Role))
             {
                 if (!isAdmin)
-                    return Forbid(); // Обычный пользователь не может менять свою роль
+                    return Forbid();
 
                 var newRole = await _context.Roles.FirstOrDefaultAsync(r => r.Name == model.Role);
                 if (newRole != null)
@@ -152,6 +148,11 @@ namespace Blog.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(int id)
         {
+            // Проверка роли уже есть через [Authorize], но можно добавить явную проверку
+            var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(currentUserId) || !User.IsInRole("Администратор"))
+                return Forbid();
+
             var user = await _context.Users.FindAsync(id);
             if (user == null)
                 return NotFound(new { message = "Пользователь не найден" });
@@ -169,15 +170,7 @@ namespace Blog.Controllers
         [HttpGet]
         public async Task<IActionResult> GetAll()
         {
-            // Проверка прав уже есть через [Authorize], но для единообразия можно добавить явную проверку
-            var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (string.IsNullOrEmpty(currentUserId))
-                return Unauthorized(new { message = "Требуется аутентификация" });
-
-            bool isAdmin = User.IsInRole("Администратор");
-            if (!isAdmin)
-                return Forbid(); // Твой фильтр вернёт { "message": "Доступ запрещён" }, 403
-
+            // Проверка роли уже есть через [Authorize]
             var users = await _context.Users
                 .Include(u => u.UserRoles)
                 .ThenInclude(ur => ur.Role)
@@ -201,6 +194,17 @@ namespace Blog.Controllers
         [HttpGet("{id}")]
         public async Task<IActionResult> GetById(int id)
         {
+            // Проверка прав ДО обращения к БД
+            var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(currentUserId))
+                return Unauthorized(new { message = "Требуется аутентификация" });
+
+            bool isAdmin = User.IsInRole("Администратор");
+            bool isOwner = int.Parse(currentUserId) == id;
+
+            if (!isAdmin && !isOwner)
+                return Forbid();
+
             var user = await _context.Users
                 .Include(u => u.UserRoles)
                 .ThenInclude(ur => ur.Role)
@@ -217,16 +221,6 @@ namespace Blog.Controllers
 
             if (user == null)
                 return NotFound(new { message = "Пользователь не найден" });
-
-            var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (string.IsNullOrEmpty(currentUserId))
-                return Unauthorized(new { message = "Требуется аутентификация" });
-
-            bool isAdmin = User.IsInRole("Администратор");
-            bool isOwner = user.Id.ToString() == currentUserId;
-
-            if (!isAdmin && !isOwner)
-                return Forbid(); // Твой фильтр превратит это в { "message": "Доступ запрещён" }, 403
 
             return Ok(user);
         }

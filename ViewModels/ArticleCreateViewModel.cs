@@ -8,11 +8,11 @@ public class ArticleCreateViewModel
     [Required(ErrorMessage = "Заголовок обязателен")]
     [StringLength(200, MinimumLength = 3, ErrorMessage = "Заголовок должен быть от 3 до 200 символов")]
     [Display(Name = "Заголовок")]
-    public string Title { get; set; }
+    public required string Title { get; set; }
 
     [Required(ErrorMessage = "Текст статьи обязателен")]
     [Display(Name = "Текст статьи")]
-    public string Content { get; set; }
+    public required string Content { get; set; }
 
     [Required(ErrorMessage = "Id автора обязателен")]
     [Display(Name = "Id автора")]

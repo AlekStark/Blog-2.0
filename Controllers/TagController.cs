@@ -11,8 +11,7 @@ using System.Threading.Tasks;
 
 namespace Blog.Controllers
 {
-    //[ApiController]
-    //[Route("api/[controller]")]
+    [Route("api/[controller]")]
     public class TagController : ControllerBase
     {
         private readonly BlogContext _context;
@@ -64,11 +63,7 @@ namespace Blog.Controllers
             if (!ModelState.IsValid)
                 return BadRequest(new { message = "Некорректные данные" });
 
-            var tag = await _context.Tags.FindAsync(id);
-            if (tag == null)
-                return NotFound(new { message = "Тег не найден" });
-
-            // Получаем id текущего пользователя из токена
+            // Получаем id текущего пользователя ДО загрузки тега
             var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (string.IsNullOrEmpty(currentUserId))
                 return Unauthorized(new { message = "Требуется аутентификация" });
@@ -76,14 +71,30 @@ namespace Blog.Controllers
             bool isAdmin = User.IsInRole("Администратор");
             bool isModerator = User.IsInRole("Модератор");
 
-            // Если у тега есть поле OwnerId, проверяем владельца
-            // bool isOwner = tag.OwnerId.HasValue && tag.OwnerId.Value.ToString() == currentUserId;
+            // Загружаем тег с проверкой прав в одном запросе через проекцию
+            var tagData = await _context.Tags
+                .Where(t => t.Id == id)
+                .Select(t => new
+                {
+                    Tag = t,
+                    IsAdminOrModerator = isAdmin || isModerator,
+                    // Если у тега есть поле OwnerId, раскомментируйте:
+                    // IsOwner = t.OwnerId.HasValue && t.OwnerId.Value.ToString() == currentUserId
+                })
+                .FirstOrDefaultAsync();
 
-            // Для обычных тегов без владельца разрешаем только админам/модераторам
-            if (!isAdmin && !isModerator /*&& !isOwner*/)
-                return Forbid(); // Твой фильтр вернёт { "message": "Доступ запрещён" }, 403
+            if (tagData == null)
+                return NotFound(new { message = "Тег не найден" });
 
-            // Проверяем уникальность имени
+            // Проверка прав ДО обновления
+            // Раскомментируйте строку ниже, если добавите поле OwnerId в модель Tag
+            // bool hasAccess = tagData.IsAdminOrModerator || tagData.IsOwner;
+            bool hasAccess = tagData.IsAdminOrModerator; // Для обычных тегов без владельца
+
+            if (!hasAccess)
+                return Forbid();
+
+            // Проверяем уникальность имени ДО обновления
             var existingTag = await _context.Tags
                 .FirstOrDefaultAsync(t => t.Name.ToLower() == model.Name.ToLower() && t.Id != id);
             if (existingTag != null)
@@ -92,13 +103,14 @@ namespace Blog.Controllers
                 return BadRequest(ModelState);
             }
 
-            tag.Name = model.Name;
-            tag.UpdatedAt = DateTime.UtcNow;
+            // Обновляем поля
+            tagData.Tag.Name = model.Name;
+            tagData.Tag.UpdatedAt = DateTime.UtcNow;
 
-            _context.Tags.Update(tag);
+            _context.Tags.Update(tagData.Tag);
             await _context.SaveChangesAsync();
 
-            return Ok(new { message = "Тег успешно обновлён", tagId = tag.Id });
+            return Ok(new { message = "Тег успешно обновлён", tagId = tagData.Tag.Id });
         }
 
         /// <summary>
@@ -108,6 +120,18 @@ namespace Blog.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(int id)
         {
+            // Получаем id текущего пользователя ДО загрузки тега
+            var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(currentUserId))
+                return Unauthorized(new { message = "Требуется аутентификация" });
+
+            // Проверка роли ДО загрузки тега
+            bool isAdmin = User.IsInRole("Администратор");
+            bool isModerator = User.IsInRole("Модератор");
+
+            if (!isAdmin && !isModerator)
+                return Forbid();
+
             var tag = await _context.Tags.FindAsync(id);
             if (tag == null)
                 return NotFound(new { message = "Тег не найден" });
