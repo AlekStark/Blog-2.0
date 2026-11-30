@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 
 namespace Blog.Controllers
 {
-    [Route("api/[controller]")]
+    //[Route("api/[controller]")]
     public class CommentController : ControllerBase
     {
         private readonly BlogContext _context;

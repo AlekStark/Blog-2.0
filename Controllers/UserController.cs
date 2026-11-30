@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 
 namespace Blog.Controllers
 {
-    [Route("auth")]
+    //[Route("auth")]
     public class UsersController : ControllerBase
     {
         private readonly BlogContext _context;
