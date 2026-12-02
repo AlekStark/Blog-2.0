@@ -1,0 +1,131 @@
+﻿@using System.Security.Claims
+@model Blog.ViewModels.Users.EditUserViewModel
+
+@{
+    ViewData["Title"] = "Редактирование профиля";
+    
+    // Определяем, редактирует ли пользователь свой профиль или чужой (админ)
+    var currentUserId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    bool isEditingOwnProfile = Model.Id == currentUserId;
+    bool isAdmin = User.IsInRole("Администратор");
+}
+
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <!-- Сообщения об успехе -->
+            @if (!string.IsNullOrEmpty(TempData["SuccessMessage"]?.ToString()))
+            {
+                <div class="alert alert-success alert-dismissible fade show" role="alert">
+                    @TempData["SuccessMessage"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+                </div>
+            }
+
+            <!-- Сообщения об ошибках -->
+            @if (!ViewData.ModelState.IsValid)
+            {
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    <h5><i class="bi bi-exclamation-triangle me-1"></i>Исправьте ошибки:</h5>
+                    <div asp-validation-summary="All" class="mb-0"></div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+                </div>
+            }
+
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0">@(isEditingOwnProfile ? "Мой профиль" : "Редактирование пользователя")</h4>
+                    <a asp-controller="User" asp-action="Profile" asp-route-id="@Model.Id" 
+                       class="btn btn-light btn-sm">
+                        <i class="bi bi-arrow-left me-1"></i>Назад к профилю
+                    </a>
+                </div>
+                
+                <div class="card-body p-4">
+                    <form asp-controller="User" asp-action="EditUser" method="post">
+                        <input type="hidden" asp-for="Id" />
+                        
+                        <!-- Логин -->
+                        <div class="mb-3">
+                            <label asp-for="Username" class="form-label fw-bold">Логин</label>
+                            <input asp-for="Username" class="form-control" placeholder="Введите логин" />
+                            <span asp-validation-for="Username" class="text-danger small"></span>
+                        </div>
+
+                        <!-- Email -->
+                        <div class="mb-3">
+                            <label asp-for="Email" class="form-label fw-bold">Email</label>
+                            <input asp-for="Email" type="email" class="form-control" placeholder="example@mail.com" />
+                            <span asp-validation-for="Email" class="text-danger small"></span>
+                        </div>
+
+                        <!-- Пароль (только при изменении) -->
+                        <div class="mb-3">
+                            <label asp-for="Password" class="form-label fw-bold">Новый пароль</label>
+                            <input asp-for="Password" type="password" class="form-control" 
+                                   placeholder="Оставьте пустым, если не меняете" />
+                            <small class="form-text text-muted">
+                                Минимум 6 символов. Оставьте поле пустым, чтобы сохранить текущий пароль.
+                            </small>
+                            <span asp-validation-for="Password" class="text-danger small"></span>
+                        </div>
+
+                        <!-- Выбор роли - только для админа и при редактировании чужого профиля -->
+                        @if (isAdmin && !isEditingOwnProfile)
+                        {
+                            <div class="mb-3">
+                                <label asp-for="Role" class="form-label fw-bold">Роль пользователя</label>
+                                <select asp-for="Role" class="form-select">
+                                    <option value="">Не менять роль</option>
+                                    <option value="Пользователь">Пользователь</option>
+                                    <option value="Модератор">Модератор</option>
+                                    <option value="Администратор">Администратор</option>
+                                </select>
+                                <span asp-validation-for="Role" class="text-danger small"></span>
+                                <small class="form-text text-muted">
+                                    Только администратор может изменять роль пользователя.
+                                </small>
+                            </div>
+                        }
+              @*           else if (isEditingOwnProfile)
+                        {
+                            <div class="mb-3">
+                                <p class="text-muted small mb-1">
+                                    <strong>Текущая роль:</strong> @(Model.Role ?? "—")
+                                </p>
+                                <p class="text-muted small">
+                                    Вы не можете изменить свою собственную роль.
+                                </p>
+                            </div>
+                        } *@
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-save me-1"></i>Сохранить изменения
+                            </button>
+
+                            @if (isAdmin && !isEditingOwnProfile)
+                            {
+                                <a asp-controller="User" asp-action="GetAllUsers"
+                                   class="btn btn-outline-secondary">
+                                    <i class="bi bi-list-ul me-1"></i>Список пользователей
+                                </a>
+                            }
+                            else if (isEditingOwnProfile)
+                            {
+                                <a asp-controller="User" asp-action="Profile" asp-route-id="@Model.Id"
+                                   class="btn btn-outline-secondary">
+                                    <i class="bi bi-x-circle me-1"></i>Отмена
+                                </a>
+                            }
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

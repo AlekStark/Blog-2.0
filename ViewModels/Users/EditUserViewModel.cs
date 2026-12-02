@@ -25,6 +25,6 @@ namespace Blog.ViewModels.Users;
         public string? Role { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
-        public List<string> Roles { get; set; }
+        //public List<string> Roles { get; set; }
     }
 

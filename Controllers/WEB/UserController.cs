@@ -104,7 +104,7 @@ namespace Blog.Controllers
             if (user == null)
                 return NotFound();
 
-            var viewModel = new ProfileEditViewModel
+            var viewModel = new EditUserViewModel
             {
                 Id = user.Id,
                 Username = user.Username,
@@ -263,8 +263,8 @@ namespace Blog.Controllers
                 Username = user.Username,
                 Email = user.Email,
                 CreatedAt = user.CreatedAt,
-                UpdatedAt = user.UpdatedAt,
-                Roles = user.UserRoles.Select(ur => ur.Role.Name).ToList()
+                UpdatedAt = user.UpdatedAt//,
+                //Roles = user.UserRoles.Select(ur => ur.Role.Name).ToList()
             };
 
             return View(viewModel);
