@@ -1,18 +1,17 @@
 ﻿using Blog.Data;
-using Blog.Filters;
 using Blog.Models;
-using Blog.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.Linq;
-using System.Threading.Tasks;
 using System.Security.Claims;
+using Blog.ViewModels.Articles;
+
 
 namespace Blog.Controllers
 {
+    //[ApiController]
     //[Route("api/[controller]")]
-    public class ArticlesController : ControllerBase
+    public class ArticlesController : Controller
     {
         private readonly BlogContext _context;
         public ArticlesController(BlogContext context)
@@ -20,12 +19,42 @@ namespace Blog.Controllers
             _context = context;
         }
 
+        [HttpGet]
+        public async Task<IActionResult> Index()
+        {
+            var articles = await _context.Articles
+                .Include(a => a.Author)
+                .Include(a => a.ArticleTags).ThenInclude(at => at.Tag)
+                .OrderByDescending(a => a.CreatedAt)
+                .ToListAsync();
+
+            var viewModel = new ArticlesIndexViewModel
+            {
+                Articles = articles.Select(a => new ArticlePreviewDto
+                {
+                    Id = a.Id,
+                    Title = a.Title,
+                    Content = a.Content,
+                    CreatedAt = a.CreatedAt,
+                    Author = a.Author != null ? new UserDto
+                    {
+                        Username = a.Author.Username
+                    } : null,
+                    ArticleTags = a.ArticleTags?.Select(at => new TagDto
+                    {
+                        Name = at.Tag.Name
+                    }).ToList() ?? new List<TagDto>()
+                }).ToList()
+            };
+
+            return View(viewModel);
+        }
         /// <summary>
         /// POST: api/Article — создание статьи
         /// </summary>
         [Authorize(Policy = "UserOrModerator")]
         [HttpPost]
-        public async Task<IActionResult> Create([FromBody] ArticleCreateViewModel model)
+        public async Task<IActionResult> CreateArticle([FromBody] ArticleCreateViewModel model)
         {
             if (!ModelState.IsValid)
                 return BadRequest(new { message = "Некорректные данные" });
@@ -85,7 +114,7 @@ namespace Blog.Controllers
         /// PUT: api/Article/{id} — редактирование статьи
         /// </summary>
         [HttpPut("{id}")]
-        public async Task<IActionResult> Edit(int id, [FromBody] ArticleEditViewModel model)
+        public async Task<IActionResult> EditArticle(int id, [FromBody] ArticleEditViewModel model)
         {
             if (id != model.Id)
                 return BadRequest(new { message = "ID статьи в URL и теле запроса не совпадают" });
@@ -131,7 +160,7 @@ namespace Blog.Controllers
         /// DELETE: api/Article/{id} — удаление статьи
         /// </summary>
         [HttpDelete("{id}")]
-        public async Task<IActionResult> Delete(int id)
+        public async Task<IActionResult> DeleteArticle(int id)
         {
             // Получаем id текущего пользователя ДО загрузки статьи
             var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -166,7 +195,7 @@ namespace Blog.Controllers
         /// </summary>
         [AllowAnonymous]
         [HttpGet]
-        public async Task<IActionResult> GetAll()
+        public async Task<IActionResult> GetAllArticles()
         {
             var articles = await _context.Articles
                 .Include(a => a.Author)

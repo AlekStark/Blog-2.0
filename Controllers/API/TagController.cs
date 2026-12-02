@@ -9,9 +9,9 @@ using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
 
-namespace Blog.Controllers
+namespace Blog.Controllers.API
 {
-    //[Route("api/[controller]")]
+    [Route("api/[controller]")]
     public class TagController : ControllerBase
     {
         private readonly BlogContext _context;
@@ -25,7 +25,7 @@ namespace Blog.Controllers
         /// </summary>
         [Authorize(Roles = "Администратор,Модератор")]
         [HttpPost]
-        public async Task<IActionResult> Create([FromBody] TagCreateViewModel model)
+        public async Task<IActionResult> CreateTag([FromBody] TagCreateViewModel model)
         {
             if (!ModelState.IsValid)
                 return BadRequest(new { message = "Некорректные данные" });
@@ -55,7 +55,7 @@ namespace Blog.Controllers
         /// PUT: api/Tag/{id} — редактирование тега (Admin, Moderator или владелец)
         /// </summary>
         [HttpPut("{id}")]
-        public async Task<IActionResult> Edit(int id, [FromBody] TagEditViewModel model)
+        public async Task<IActionResult> EditTag(int id, [FromBody] TagEditViewModel model)
         {
             if (id != model.Id)
                 return BadRequest(new { message = "ID тега в URL и теле запроса не совпадают" });
@@ -118,7 +118,7 @@ namespace Blog.Controllers
         /// </summary>
         [Authorize(Roles = "Администратор,Модератор")]
         [HttpDelete("{id}")]
-        public async Task<IActionResult> Delete(int id)
+        public async Task<IActionResult> DeleteTag(int id)
         {
             // Получаем id текущего пользователя ДО загрузки тега
             var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -152,7 +152,7 @@ namespace Blog.Controllers
         /// </summary>
         [AllowAnonymous]
         [HttpGet]
-        public async Task<IActionResult> GetAll()
+        public async Task<IActionResult> GetAllTag()
         {
             var tags = await _context.Tags
                 .Select(t => new
@@ -173,7 +173,7 @@ namespace Blog.Controllers
         /// </summary>
         [AllowAnonymous]
         [HttpGet("{id}")]
-        public async Task<IActionResult> GetById(int id)
+        public async Task<IActionResult> GetByTagId(int id)
         {
             var tag = await _context.Tags
                 .Where(t => t.Id == id)

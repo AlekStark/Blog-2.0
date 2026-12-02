@@ -1,7 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
 
 
-namespace Blog.ViewModels;
+namespace Blog.ViewModels.Users;
     public class EditUserViewModel
     {
         public int Id { get; set; }
@@ -23,5 +23,8 @@ namespace Blog.ViewModels;
 
         [Display(Name = "Роль (опционально)")]
         public string? Role { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public DateTime UpdatedAt { get; set; }
+        public List<string> Roles { get; set; }
     }
 

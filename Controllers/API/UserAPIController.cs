@@ -2,7 +2,7 @@
 using Blog.Filters;
 using Blog.Models;
 using Blog.Utils;
-using Blog.ViewModels;
+using Blog.ViewModels.Users;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -10,13 +10,13 @@ using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
 
-namespace Blog.Controllers
+namespace Blog.Controllers.API
 {
-    //[Route("auth")]
-    public class UsersController : ControllerBase
+    [Route("api/[controller]")]
+    public class UsersAPIController : ControllerBase
     {
         private readonly BlogContext _context;
-        public UsersController(BlogContext context)
+        public UsersAPIController(BlogContext context)
         {
             _context = context;
         }
@@ -70,7 +70,7 @@ namespace Blog.Controllers
         /// Сам пользователь может редактировать только себя; Админ может редактировать любого пользователя
         /// </summary>
         [HttpPut("{id}")]
-        public async Task<IActionResult> Edit(int id, [FromBody] EditUserViewModel model)
+        public async Task<IActionResult> EditUser(int id, [FromBody] EditUserViewModel model)
         {
             if (id != model.Id)
                 return BadRequest(new { message = "ID пользователя в URL и теле запроса не совпадают" });
@@ -146,7 +146,7 @@ namespace Blog.Controllers
         /// </summary>
         [Authorize(Roles = "Администратор")]
         [HttpDelete("{id}")]
-        public async Task<IActionResult> Delete(int id)
+        public async Task<IActionResult> DeleteUser(int id)
         {
             // Проверка роли уже есть через [Authorize], но можно добавить явную проверку
             var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -168,7 +168,7 @@ namespace Blog.Controllers
         /// </summary>
         [Authorize(Roles = "Администратор")]
         [HttpGet]
-        public async Task<IActionResult> GetAll()
+        public async Task<IActionResult> GetAllUser()
         {
             // Проверка роли уже есть через [Authorize]
             var users = await _context.Users
@@ -192,7 +192,7 @@ namespace Blog.Controllers
         /// Сам пользователь может смотреть свой профиль; Админ может смотреть любого пользователя
         /// </summary>
         [HttpGet("{id}")]
-        public async Task<IActionResult> GetById(int id)
+        public async Task<IActionResult> GetByUserId(int id)
         {
             // Проверка прав ДО обращения к БД
             var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);

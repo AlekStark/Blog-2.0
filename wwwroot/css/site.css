@@ -17,8 +17,68 @@ html {
   min-height: 100%;
 }
 
+/* Переменные для светлой темы */
+:root {
+    --bg-color: #ffffff;
+    --text-color: #212529;
+    --card-bg: #f8f9fa;
+    --border-color: #dee2e6;
+    --link-color: #0d6efd;
+    --btn-bg: #0d6efd;
+    --btn-text: white;
+    --bs-primary-rgb: #f8f9fa; /* Белый вместо синего */
+}
+/* Переменные для тёмной темы */
+
+body.dark-theme {
+    --bg-color: #1a1a1a;
+    --text-color: #e0e0e0;
+    --card-bg: #2d2d2d;
+    --border-color: #495057;
+    --link-color: #66b2ff;
+    --btn-bg: #343a40;
+    --btn-text: #e0e0e0;
+    --bs-primary-rgb: 45, 45, 45; /* Тёмно-серый в тёмной теме */
+}
+
+header nav {
+    background-color: var(--header-bg) !important;
+    backdrop-filter: blur(10px); /* Эффект размытия при прозрачном фоне */
+    -webkit-backdrop-filter: blur(10px);
+}
+
+header .navbar-brand, header .nav-link {
+    color: var(--header-text) !important;
+}
+
+    header .nav-link.active {
+        color: var(--link-color) !important;
+    }
+
+.container {
+    background-color: var(--bg-color);
+}
+
+.card {
+    background-color: var(--card-bg);
+    border-color: var(--border-color);
+}
+
+.card-title a {
+    color: var(--link-color) !important;
+}
+
+.btn-primary {
+    background-color: var(--btn-bg) !important;
+    color: var(--btn-text) !important;
+    border-color: var(--btn-bg) !important;
+}
+
 body {
-  margin-bottom: 60px;
+    margin-bottom: 60px;
+    background-color: var(--bg-color);
+    color: var(--text-color);
+    transition: all 0.3s ease;
 }
 
 .form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
@@ -28,4 +88,27 @@ body {
 
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
   text-align: start;
+}
+
+/* Цветная иконка луны/солнца */
+#theme-toggle i,
+#theme-toggle-mobile i {
+    color: #6c757d !important; /* Серый цвет иконки */
+    transition: color 0.3s ease;
+}
+
+#theme-toggle:hover i,
+#theme-toggle-mobile:hover i {
+    color: #495057 !important; /* Темнее при наведении */
+}
+
+/* В тёмной теме - светлая иконка */
+body.dark-theme #theme-toggle i,
+body.dark-theme #theme-toggle-mobile i {
+    color: #adb5bd !important;
+}
+
+body.dark-theme #theme-toggle:hover i,
+body.dark-theme #theme-toggle-mobile:hover i {
+    color: white !important;
 }

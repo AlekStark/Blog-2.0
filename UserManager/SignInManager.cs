@@ -1,5 +1,5 @@
 ﻿using Blog.Models;
-using Blog.ViewModels;
+using Blog.ViewModels.Users;
 
 namespace Blog.UserManager
 {

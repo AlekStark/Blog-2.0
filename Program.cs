@@ -20,18 +20,41 @@ public class Program
         builder.Services.AddDbContext<BlogContext>(options =>
             options.UseSqlite("Data Source=blog.db"));
 
-        builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-            .AddJwtBearer(options =>
+        // Настройка аутентификации через JWT
+        builder.Services.AddAuthentication(options =>
+        {
+            options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+            options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+        })
+        .AddJwtBearer(options =>
+        {
+            // Получаем ключ из конфигурации
+            var keyString = builder.Configuration.GetSection("AppSettings:Token").Value
+                ?? throw new InvalidOperationException("Ключ AppSettings:Token не настроен!");
+
+            options.TokenValidationParameters = new TokenValidationParameters
             {
-                options.TokenValidationParameters = new TokenValidationParameters
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(keyString)),
+                ValidateIssuer = false,
+                ValidateAudience = false,
+                ClockSkew = TimeSpan.Zero
+            };
+
+            // Читать токен из куки auth_token вместо заголовка Authorization
+            options.Events = new JwtBearerEvents
+            {
+                OnMessageReceived = context =>
                 {
-                    ValidateIssuerSigningKey = true,
-                    IssuerSigningKey = new SymmetricSecurityKey(
-                        Encoding.UTF8.GetBytes(builder.Configuration.GetSection("AppSettings:Token").Value)),
-                    ValidateIssuer = false,
-                    ValidateAudience = false
-                };
-            });
+                    var token = context.Request.Cookies["auth_token"];
+                    if (!string.IsNullOrEmpty(token))
+                    {
+                        context.Token = token;
+                    }
+                    return Task.CompletedTask;
+                }
+            };
+        });
 
         builder.Services.AddControllers(options =>
         {
@@ -64,18 +87,19 @@ public class Program
         }
 
         app.UseHttpsRedirection();
+        app.UseStaticFiles(); // Для статических файлов (если есть wwwroot)
+
         app.UseRouting();
 
+        // Порядок важен: сначала UseAuthentication, потом UseAuthorization
         app.UseAuthentication();
         app.UseAuthorization();
 
-        // ⚠️ ВАЖНО: Middleware обработки ошибок должен идти ДО MapControllers!
-        // Но ПОСЛЕ UseAuthentication/UseAuthorization, чтобы они успели отработать
+        // Обработка ошибок 401/403 для API-запросов
         app.Use(async (context, next) =>
         {
             await next();
 
-            // Проверяем, не начат ли уже ответ
             if (!context.Response.HasStarted)
             {
                 if (context.Response.StatusCode == StatusCodes.Status403Forbidden)

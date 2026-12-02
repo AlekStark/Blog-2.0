@@ -1,6 +1,7 @@
 ﻿using Blog.Data;
 using Blog.Models;
 using Blog.Utils;
+using Blog.ViewModels.Users;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -8,28 +9,18 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 
-namespace Blog.Controllers;
-
-//[ApiController]
-//[Route("auth/[controller]")]
-public class AuthController : ControllerBase
+[ApiController]
+[Route("api/[controller]")]
+public class AuthAPIController : ControllerBase // ← Исправлено имя класса
 {
     private readonly BlogContext _context;
     private readonly IConfiguration _configuration;
-    public AuthController(BlogContext context, IConfiguration configuration)
+
+    public AuthAPIController(BlogContext context, IConfiguration configuration) // ← Имя совпадает с классом
     {
         _context = context;
         _configuration = configuration;
     }
-
-    /// <summary>
-    /// POST: api/Auth/login
-    /// </summary>
-    /// { 
-    ///     "Username": "admin", 
-    ///     "Password": "12345" 
-    /// }
-    /// <returns></returns>
 
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] LoginViewModel model)
@@ -47,13 +38,12 @@ public class AuthController : ControllerBase
         }
 
         var claims = new List<Claim>
-{
-    new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-    new Claim(ClaimTypes.Name, user.Username),
-    new Claim(ClaimTypes.Email, user.Email)
-};
+        {
+            new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new Claim(ClaimTypes.Name, user.Username),
+            new Claim(ClaimTypes.Email, user.Email)
+        };
 
-        // Добавляем роли пользователя в claims
         foreach (var userRole in user.UserRoles)
         {
             claims.Add(new Claim(ClaimTypes.Role, userRole.Role.Name));
@@ -63,7 +53,6 @@ public class AuthController : ControllerBase
             ?? throw new InvalidOperationException("Ключ AppSettings:Token не настроен в appsettings.json!");
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(tokenKey));
-
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256Signature);
 
         var tokenDescriptor = new SecurityTokenDescriptor

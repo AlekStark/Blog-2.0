@@ -8,9 +8,9 @@ using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using System.Threading.Tasks;
 
-namespace Blog.Controllers
+namespace Blog.Controllers.API
 {
-    //[Route("api/[controller]")]
+    [Route("api/[controller]")]
     public class CommentController : ControllerBase
     {
         private readonly BlogContext _context;
@@ -24,7 +24,7 @@ namespace Blog.Controllers
         /// </summary>
         [Authorize(Policy = "UserOrМодератор")]
         [HttpPost]
-        public async Task<IActionResult> Create([FromBody] CommentCreateViewModel model)
+        public async Task<IActionResult> CreateComment([FromBody] CommentCreateViewModel model)
         {
             if (!ModelState.IsValid)
                 return BadRequest(new { message = "Некорректные данные" });
@@ -85,7 +85,7 @@ namespace Blog.Controllers
         /// PUT: api/Comment/{id} — редактирование (автор, модератор или админ)
         /// </summary>
         [HttpPut("{id}")]
-        public async Task<IActionResult> Edit(int id, [FromBody] CommentEditViewModel model)
+        public async Task<IActionResult> EditComment(int id, [FromBody] CommentEditViewModel model)
         {
             if (id != model.Id)
                 return BadRequest(new { message = "ID комментария в URL и теле запроса не совпадают" });
@@ -139,7 +139,7 @@ namespace Blog.Controllers
         /// DELETE: api/Comment/{id} — удаление (автор, модератор или админ)
         /// </summary>
         [HttpDelete("{id}")]
-        public async Task<IActionResult> Delete(int id)
+        public async Task<IActionResult> DeleteComment(int id)
         {
             // Получаем id текущего пользователя ДО загрузки комментария
             var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -175,7 +175,7 @@ namespace Blog.Controllers
         /// </summary>
         [AllowAnonymous]
         [HttpGet]
-        public async Task<IActionResult> GetAll()
+        public async Task<IActionResult> GetAllComment()
         {
             var comments = await _context.Comments
                 .Include(c => c.Article)
@@ -201,7 +201,7 @@ namespace Blog.Controllers
         /// </summary>
         [AllowAnonymous]
         [HttpGet("{id}")]
-        public async Task<IActionResult> GetById(int id)
+        public async Task<IActionResult> GetByCommentId(int id)
         {
             var comment = await _context.Comments
                 .Include(c => c.Article)
