@@ -18,7 +18,7 @@ public class ArticlesController : Controller
 
     // GET: /Articles - список всех статей
     [HttpGet]
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> List()
     {
         var articles = await _context.Articles
             .Include(a => a.Author)
