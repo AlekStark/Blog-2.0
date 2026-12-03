@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
+namespace Blog.Controllers.WEB;
+
 [Route("[controller]/[action]")]
 public class ArticlesController : Controller
 {
@@ -18,7 +20,7 @@ public class ArticlesController : Controller
 
     // GET: /Articles - список всех статей
     [HttpGet]
-    public async Task<IActionResult> List()
+    public async Task<IActionResult> Articles()
     {
         var articles = await _context.Articles
             .Include(a => a.Author)
@@ -31,7 +33,7 @@ public class ArticlesController : Controller
     // GET: /Articles/Create - форма создания
     [Authorize]
     [HttpGet]
-    public IActionResult Create()
+    public IActionResult CreateArticle()
     {
         return View();
     }
@@ -59,14 +61,15 @@ public class ArticlesController : Controller
             Title = model.Title,
             Content = model.Content,
             AuthorId = currentUserId, // Теперь присваиваем int
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
         };
 
         _context.Articles.Add(article);
         await _context.SaveChangesAsync();
 
         TempData["SuccessMessage"] = "Статья успешно создана!";
-        return RedirectToAction("Article");
+        return RedirectToAction("Articles");
     }
 
     // GET: /Articles/Details/{id} - просмотр статьи

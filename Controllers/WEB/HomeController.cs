@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Diagnostics;
 
-namespace Blog.Controllers;
+namespace Blog.Controllers.WEB;
 
 public class HomeController : Controller
 {
@@ -36,5 +36,21 @@ public class HomeController : Controller
     public IActionResult Error()
     {
         return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
+    }
+
+    // GET: /Home/About - О проекте
+    [HttpGet]
+    public IActionResult About()
+    {
+        ViewData["Title"] = "О проекте";
+        return View();
+    }
+
+    // GET: /Home/Contacts - Контакты
+    [HttpGet]
+    public IActionResult Contacts()
+    {
+        ViewData["Title"] = "Контакты";
+        return View();
     }
 }

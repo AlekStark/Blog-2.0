@@ -1,0 +1,57 @@
+﻿@{
+    ViewData["Title"] = "Контакты";
+}
+
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <h1 class="mb-4 text-center">Контакты</h1>
+
+            <div class="alert alert-info">
+                <h5><i class="bi bi-envelope me-2"></i>Связаться со мной</h5>
+                <p>Если у вас есть вопросы по проекту, предложения или вы хотите сообщить об ошибке — пишите!</p>
+            </div>
+
+            <div class="row g-4">
+                <div class="col-md-6">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body text-center">
+                            <i class="bi bi-person fs-1 text-primary mb-3"></i>
+                            <h5>Автор проекта</h5>
+                            <p class="text-muted">AlekStark</p>
+                            <hr>
+                            <p>Разработчик веб-приложений</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body text-center">
+                            <i class="bi bi-code fs-1 text-primary mb-3"></i>
+                            <h5>Исходный код</h5>
+                            <a href="https://github.com/AlekStark/Blog-2.0" target="_blank"
+                               class="btn btn-outline-primary btn-sm">
+                                <i class="bi bi-github me-1"></i>GitHub репозиторий
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mt-4 shadow-sm">
+                <div class="card-header bg-light">
+                    <h5><i class="bi bi-envelope me-2"></i>Форма обратной связи</h5>
+                </div>
+                <div class="card-body">
+                    <p>Форма обратной связи находится в разработке.</p>
+                    <div class="d-grid gap-2">
+                        <button type="button" class="btn btn-outline-secondary" disabled>
+                            Отправить сообщение
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

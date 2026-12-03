@@ -5,7 +5,7 @@
         <h2>Статьи</h2>
         @if (User.Identity?.IsAuthenticated == true)
         {
-            <a asp-controller="Article" asp-action="CreateArticle"
+            <a asp-controller="Articles" asp-action="CreateArticle"
                class="btn btn-primary">Написать статью</a>
         }
     </div>

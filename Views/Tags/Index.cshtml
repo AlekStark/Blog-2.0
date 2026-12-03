@@ -1,0 +1,21 @@
+﻿@{
+    ViewData["Title"] = "Теги";
+}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>Теги</h2>
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <a asp-controller="Tags" asp-action="Create"
+               class="btn btn-primary">Создать тег</a>
+        }
+    </div>
+
+    <p class="text-muted">Список всех тегов блога.</p>
+
+    <!-- Здесь будет список тегов -->
+    <div class="alert alert-info">
+        Страница находится в разработке. Список тегов появится здесь.
+    </div>
+</div>

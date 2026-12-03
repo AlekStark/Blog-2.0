@@ -16,7 +16,7 @@ public class Article
     public string Content { get; set; } = "";
 
     public DateTime CreatedAt { get; set; }
-    public DateTime? UpdatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
     
     // Внешний ключ автора
     public int AuthorId { get; set; }

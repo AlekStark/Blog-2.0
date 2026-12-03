@@ -1,6 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 
-namespace Blog.ViewModels;
+namespace Blog.ViewModels.Comments;
 
 public class CommentCreateViewModel
 {
@@ -11,5 +11,5 @@ public class CommentCreateViewModel
     public int ArticleId { get; set; }
 
     // UserId делаем nullable, чтобы можно было создавать комментарии без автора
-    public int? UserId { get; set; }
+    public int UserId { get; set; }
 }
