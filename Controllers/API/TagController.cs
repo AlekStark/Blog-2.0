@@ -1,7 +1,7 @@
 ﻿using Blog.Data;
 using Blog.Filters;
 using Blog.Models;
-using Blog.ViewModels;
+using Blog.ViewModels.Tags;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;

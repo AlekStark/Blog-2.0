@@ -1,0 +1,106 @@
+﻿@model Blog.Models.Article
+
+@{
+    ViewData["Title"] = Model.Title;
+    bool canEdit = ViewBag.CanEdit as bool? ?? false;
+}
+
+<div class="container mt-4">
+    <!-- Хедер -->
+    <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
+        <h1 class="mb-0">@Model.Title</h1>
+
+        @if (canEdit)
+        {
+            <div class="btn-group" role="group">
+                <a asp-controller="Articles" asp-action="Edit"
+                   asp-route-id="@Model.Id"
+                   class="btn btn-outline-primary btn-sm me-2">
+                    <i class="bi bi-pencil"></i> Редактировать
+                </a>
+                <form asp-controller="Articles" asp-action="Delete" method="post"
+                      asp-route-id="@Model.Id" onsubmit="return confirm('Удалить статью?')">
+                    <button type="submit" class="btn btn-danger btn-sm">
+                        <i class="bi bi-trash"></i> Удалить
+                    </button>
+                </form>
+            </div>
+        }
+    </div>
+
+    <!-- Информация об авторе и дате -->
+    <div class="mb-4 text-muted small">
+        <span><i class="bi bi-person me-1"></i>Автор: @(Model.Author?.Username ?? "Аноним")</span>
+        <span class="mx-3">|</span>
+        <span><i class="bi bi-calendar me-1"></i>Опубликовано: @Model.CreatedAt.ToString("dd.MM.yyyy HH:mm")</span>
+
+        <!-- Проверяем, отличается ли дата обновления от даты создания -->
+        @if (Model.UpdatedAt != default(DateTime) && Model.UpdatedAt != Model.CreatedAt)
+        {
+            <span class="ms-3">
+                <i class="bi bi-clock-history me-1"></i>
+                Обновлено: @Model.UpdatedAt.ToString("dd.MM.yyyy HH:mm")
+            </span>
+        }
+    </div>
+
+    <!-- Теги -->
+    @if (Model.ArticleTags != null && Model.ArticleTags.Any())
+    {
+        <div class="mb-4">
+            <strong><i class="bi bi-tags me-2"></i>Теги:</strong>
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                @foreach (var articleTag in Model.ArticleTags)
+                {
+                    <a asp-controller="Articles" asp-action="Index"
+                       asp-route-tagId="@articleTag.TagId"
+                       class="badge bg-info text-dark px-3 py-2 text-decoration-none">
+                        @articleTag.Tag.Name
+                    </a>
+                }
+            </div>
+        </div>
+    }
+
+    <!-- Текст статьи -->
+    <div class="card shadow-sm">
+        <div class="card-body p-5">
+            <div class="article-content">
+                @Html.Raw(Model.Content)
+            </div>
+        </div>
+    </div>
+
+    <!-- Комментарии -->
+@*     <div class="mt-5">
+        <partial name="_CommentsSection" model="new { ArticleId = Model.Id }" />
+    </div> *@
+</div>
+
+@* @section Styles {
+    <style>
+        .article-content {
+            line-height: 1.8;
+            font-size: 1.1rem;
+        }
+
+            .article-content h1, .article-content h2, .article-content h3 {
+                margin-top: 1.5rem;
+                color: #1a202c;
+            }
+
+            .article-content pre {
+                background: #f6f8fa;
+                padding: 1rem;
+                border-radius: 6px;
+                overflow-x: auto;
+            }
+
+            .article-content code {
+                font-family: 'Consolas', monospace;
+                background: #f6f8fa;
+                padding: 0.2em 0.4em;
+                border-radius: 3px;
+            }
+    </style>
+} *@

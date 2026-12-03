@@ -12,8 +12,7 @@ using System.Text;
 
 namespace Blog.Controllers.WEB;
 
-//[Route("auth/[controller]")]
-//[ApiController]
+[Route("[controller]/[action]")]
 public class AuthController : Controller
 {
     private readonly BlogContext _context;
@@ -27,30 +26,32 @@ public class AuthController : Controller
 
     // GET: /auth/register - отображение формы регистрации
     [AllowAnonymous]
-    [HttpGet("register")]
+    [HttpGet]
     public IActionResult Register()
     {
         return View(); // Ищет Views/Auth/Register.cshtml
     }
 
+    // POST: /Auth/Register - обработка регистрации
     [AllowAnonymous]
-    [HttpPost("register")]
-    public async Task<IActionResult> Register([FromBody] RegisterViewModel model)
+    [HttpPost]
+    [ValidateAntiForgeryToken] // ← ОБЯЗАТЕЛЬНО для защиты от CSRF!
+    public async Task<IActionResult> Register(RegisterViewModel model)
     {
         if (!ModelState.IsValid)
-            return BadRequest(new { message = "Некорректные данные" });
+            return View(model); // Возвращаем форму с ошибками валидации
 
         // Проверка уникальности логина и email
         if (await _context.Users.AnyAsync(u => u.Username == model.Username))
         {
             ModelState.AddModelError("Username", "Пользователь с таким логином уже существует");
-            return BadRequest(ModelState);
+            return View(model);
         }
 
         if (await _context.Users.AnyAsync(u => u.Email == model.Email))
         {
             ModelState.AddModelError("Email", "Пользователь с таким email уже существует");
-            return BadRequest(ModelState);
+            return View(model);
         }
 
         // Хешируем пароль
@@ -69,21 +70,15 @@ public class AuthController : Controller
         var defaultRole = await _context.Roles.FirstOrDefaultAsync(r => r.Name == "Пользователь");
         if (defaultRole != null)
         {
-            user.UserRoles.Add(new UserRole { Role = defaultRole });
+            user.UserRoles.Add(new UserRole { RoleId = defaultRole.Id }); // ← Используем RoleId!
         }
 
         _context.Users.Add(user);
         await _context.SaveChangesAsync();
 
-        // Генерируем токен сразу после регистрации
-        var token = GenerateJwtToken(user);
-
-        return Ok(new
-        {
-            message = "Регистрация успешна!",
-            token = token,
-            userId = user.Id
-        });
+        // Для веб-формы перенаправляем на страницу входа
+        TempData["SuccessMessage"] = "Регистрация успешна! Теперь вы можете войти.";
+        return RedirectToAction("Login", "Auth"); // ← Перенаправление, а не JSON!
     }
 
     private string GenerateJwtToken(User user)

@@ -1,0 +1,94 @@
+﻿@using Blog.ViewModels.Articles
+@model ArticleEditViewModel
+
+@{
+    ViewData["Title"] = "Редактирование статьи";
+    var allTags = ViewBag.AllTags as List<Tag>;
+}
+
+<div class="container mt-4">
+    <h1>Редактирование статьи</h1>
+
+    <form asp-controller="Articles" asp-action="Edit" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="Id" />
+
+        <!-- Заголовок -->
+        <div class="mb-3">
+            <label asp-for="Title" class="form-label fw-bold">Заголовок статьи</label>
+            <input asp-for="Title" class="form-control" placeholder="Введите заголовок статьи" />
+            <span asp-validation-for="Title" class="text-danger small"></span>
+        </div>
+
+        <!-- Текст статьи -->
+        <div class="mb-3">
+            <label asp-for="Content" class="form-label fw-bold">Текст статьи</label>
+            <textarea asp-for="Content" class="form-control" rows="12" 
+                      placeholder="Напишите текст вашей статьи..."></textarea>
+            <span asp-validation-for="Content" class="text-danger small"></span>
+            <small class="form-text text-muted">Минимум 50 символов.</small>
+        </div>
+
+        <!-- Теги -->
+        <div class="mb-3">
+            <label asp-for="TagNames" class="form-label fw-bold">Теги</label>
+            <input asp-for="TagNames"
+                   class="form-control"
+                   placeholder="Введите теги через запятую, например: C#, ASP.NET, MVC"
+                   aria-describedby="tagHelp" />
+            <div id="tagHelp" class="form-text small text-muted">
+                Введите названия тегов через запятую. Если тега нет — он будет создан автоматически.
+            </div>
+        </div>
+
+        <!-- Кнопки -->
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-save me-1"></i>Сохранить изменения
+            </button>
+            <a asp-controller="Articles" asp-action="Details" asp-route-id="@Model.Id" 
+               class="btn btn-outline-secondary">
+                Отмена
+            </a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        // Стилизация select для тегов
+        document.addEventListener('DOMContentLoaded', function() {
+            const tagSelect = document.getElementById('TagIds');
+
+            if (tagSelect) {
+                // Добавляем класс Bootstrap для множественного выбора
+                tagSelect.classList.add('form-control-lg');
+
+                // Подсказка при пустом выборе
+                if (!tagSelect.value || tagSelect.value === '') {
+                    const placeholderOption = document.createElement('option');
+                    placeholderOption.value = '';
+                    placeholderOption.textContent = 'Выберите теги...';
+                    placeholderOption.disabled = true;
+                    placeholderOption.selected = true;
+                    tagSelect.insertBefore(placeholderOption, tagSelect.firstChild);
+                }
+            }
+        });
+
+        // Предупреждение при уходе со страницы с несохраненными изменениями
+        let formChanged = false;
+        document.querySelector('form').addEventListener('change', function() {
+            formChanged = true;
+        });
+
+        window.addEventListener('beforeunload', function(e) {
+            if (formChanged) {
+                e.preventDefault();
+                e.returnValue = '';
+            }
+        });
+    </script>
+}

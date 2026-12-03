@@ -37,13 +37,13 @@
                     <div class="mt-2">
                         @if (article.ArticleTags != null && article.ArticleTags.Any())
                         {
-                            foreach (var at in article.ArticleTags.Take(3))
+                            foreach (var at in article.ArticleTags.Take(2))
                             {
                                 <span class="badge bg-info text-dark me-1">@at.Tag.Name</span>
                             }
-                            if (article.ArticleTags.Count > 3)
+                            if (article.ArticleTags.Count > 2)
                             {
-                                <span class="badge bg-light text-dark ms-1">+@(article.ArticleTags.Count - 3)</span>
+                                <span class="badge bg-light text-dark ms-1">+@(article.ArticleTags.Count - 2)</span>
                             }
                         }
                         else
