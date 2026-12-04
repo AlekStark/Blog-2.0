@@ -1,23 +1,29 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using Blog.Models;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace Blog.ViewModels.Articles;
 
 public class ArticleCreateViewModel
 {
     [Required(ErrorMessage = "Заголовок обязателен")]
-    [StringLength(200, MinimumLength = 3, ErrorMessage = "Заголовок должен быть от 3 до 200 символов")]
-    [Display(Name = "Заголовок")]
-    public required string Title { get; set; }
+    [StringLength(200, MinimumLength = 3)]
+    public string Title { get; set; } = "";
 
     [Required(ErrorMessage = "Текст статьи обязателен")]
-    [Display(Name = "Текст статьи")]
-    public required string Content { get; set; }
+    [MinLength(50)]
+    public string Content { get; set; } = "";
 
+    // === ДЛЯ API: обязателен из тела запроса ===
     [Required(ErrorMessage = "Id автора обязателен")]
     [Display(Name = "Id автора")]
     public int AuthorId { get; set; }
 
-    [Display(Name = "Теги (id через запятую, опционально)")] 
-    public List<int>? TagIds { get; set; }
+    // === ДЛЯ WEB: выбранные ID тегов (чекбоксы) ===
+    public List<int>? SelectedTagIds { get; set; } = new();
+
+    // === ДЛЯ WEB: все доступные теги (заполняется контроллером, НЕ из формы) ===
+    [JsonIgnore]
+    public List<Tag>? AvailableTags { get; set; }
 }

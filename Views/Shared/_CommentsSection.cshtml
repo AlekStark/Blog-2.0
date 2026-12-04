@@ -1,0 +1,59 @@
+﻿@using System.Security.Claims
+@model List<Blog.Models.Comment>
+
+@{
+    // Check if list is null
+    var comments = Model ?? new List<Blog.Models.Comment>();
+}
+
+@if (!comments.Any())
+{
+    <p class="text-muted">Комментариев пока нет. Будьте первым!</p>
+}
+else
+{
+    <div class="mt-3">
+        @foreach (var comment in comments)
+        {
+            <div class="card mb-3 shadow-sm border-start border-4 border-primary">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between mb-2">
+                        <h6 class="mb-0 fw-medium">
+                            <i class="bi bi-person me-1"></i>
+                            @(comment.User?.Username ?? "Аноним")
+                        </h6>
+                        <small class="text-muted">
+                            @comment.CreatedAt.ToString("dd.MM.yyyy HH:mm")
+                        </small>
+                    </div>
+
+                    <!-- Кнопка редактирования -->
+                    @{
+                        bool canEdit = false;
+                        var currentUserIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+                        if (!string.IsNullOrEmpty(currentUserIdStr) &&
+                            int.TryParse(currentUserIdStr, out int currentUserId))
+                        {
+                            bool isOwner = comment.UserId == currentUserId;
+                            bool isAdmin = User.IsInRole("Администратор");
+                            canEdit = isOwner || isAdmin;
+                        }
+                    }
+
+                    @if (canEdit)
+                    {
+                        <div class="text-end mt-2">
+                            <a asp-controller="Comments" asp-action="EditCommentWeb"
+                               asp-route-id="@comment.Id"
+                               class="btn btn-sm btn-outline-warning">
+                                <i class="bi bi-pencil-square me-1"></i>Редактировать
+                            </a>
+                        </div>
+                    }
+
+                    <p class="card-text mb-0 mt-2">@comment.Content</p>
+                </div>
+            </div>
+        }
+    </div>
+}

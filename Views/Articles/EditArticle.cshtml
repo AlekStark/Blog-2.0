@@ -1,0 +1,157 @@
+﻿@model Blog.ViewModels.Articles.ArticleEditViewModel
+
+@{
+    ViewData["Title"] = "Редактирование статьи";
+}
+
+<div class="container mt-4">
+    <!-- Хедер -->
+    <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
+        <h2>Редактирование статьи</h2>
+        <a asp-controller="Articles" asp-action="Details" asp-route-id="@Model.Id"
+           class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i>Назад к статье
+        </a>
+    </div>
+
+    <!-- Сообщение об успехе -->
+    @if (!string.IsNullOrEmpty(TempData["SuccessMessage"]?.ToString()))
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @TempData["SuccessMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+        </div>
+    }
+
+    <!-- Ошибки валидации -->
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <h5><i class="bi bi-exclamation-triangle me-1"></i>Исправьте ошибки:</h5>
+            <div asp-validation-summary="All" class="mb-0"></div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+        </div>
+    }
+
+    <!-- Форма редактирования -->
+    <form asp-controller="Articles" asp-action="EditArticleWeb" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="Id" />
+
+        <!-- Заголовок -->
+        <div class="mb-3">
+            <label asp-for="Title" class="form-label fw-bold">Заголовок статьи</label>
+            <input asp-for="Title" class="form-control" placeholder="Введите заголовок статьи" />
+            <span asp-validation-for="Title" class="text-danger small"></span>
+        </div>
+
+        <!-- Текст статьи -->
+        <div class="mb-3">
+            <label asp-for="Content" class="form-label fw-bold">Текст статьи</label>
+            <textarea asp-for="Content" class="form-control" rows="12"
+                      placeholder="Напишите текст вашей статьи..."></textarea>
+            <span asp-validation-for="Content" class="text-danger small"></span>
+            <small class="form-text text-muted">
+                Минимум 50 символов.
+            </small>
+        </div>
+
+        <!-- Теги с чекбоксами -->
+        <div class="mb-3">
+            <label class="form-label fw-bold">Теги</label>
+
+            @if (Model.AvailableTags != null && Model.AvailableTags.Any())
+            {
+                <div class="border rounded p-3" style="max-height: 220px; overflow-y: auto;">
+                    <div class="row row-cols-1 row-cols-md-2 g-2">
+                        @foreach (var tag in Model.AvailableTags)
+                        {
+                            var isChecked = Model.SelectedTagIds?.Contains(tag.Id) == true;
+
+                            <div class="col">
+                                <div class="form-check">
+                                    <input class="form-check-input tag-checkbox" type="checkbox"
+                                           name="SelectedTagIds" value="@tag.Id"
+                                           id="tag-@tag.Id" checked="@isChecked" />
+                                    <label class="form-check-label" for="tag-@tag.Id">
+                                        <i class="bi bi-tag me-1"></i>@tag.Name
+                                    </label>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <small class="form-text text-muted mt-1">
+                    Отметьте подходящие теги для статьи. Удерживайте Ctrl для выбора нескольких.
+                </small>
+            }
+            else
+            {
+                <div class="alert alert-info py-2 mb-0">
+                    <i class="bi bi-info-circle me-1"></i>
+                    Тегов пока нет.
+                    <a asp-controller="Tags" asp-action="CreateTags" class="alert-link">
+                        Создать первый тег
+                    </a>
+                </div>
+            }
+        </div>
+
+        <!-- Кнопки -->
+        <div class="d-grid gap-2 d-md-flex justify-content-md-start">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-save me-1"></i>Сохранить изменения
+            </button>
+            <a asp-controller="Articles" asp-action="Details" asp-route-id="@Model.Id"
+               class="btn btn-outline-secondary">
+                Отмена
+            </a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        // Подсветка выбранных тегов
+        document.querySelectorAll('.tag-checkbox').forEach(function(checkbox) {
+            checkbox.addEventListener('change', function() {
+                const label = this.nextElementSibling;
+                if (this.checked) {
+                    label.classList.add('fw-bold');
+                    label.style.color = '#0d6efd';
+                } else {
+                    label.classList.remove('fw-bold');
+                    label.style.color = '';
+                }
+            });
+
+            // Инициализация при загрузке (для уже отмеченных чекбоксов)
+            if (checkbox.checked) {
+                const label = checkbox.nextElementSibling;
+                label.classList.add('fw-bold');
+                label.style.color = '#0d6efd';
+            }
+        });
+
+        // Предупреждение о несохранённых изменениях
+        let formChanged = false;
+        document.querySelector('form')?.addEventListener('change', function() {
+            formChanged = true;
+        });
+
+        window.addEventListener('beforeunload', function(e) {
+            if (formChanged) {
+                e.preventDefault();
+                e.returnValue = '';
+            }
+        });
+
+        // Сброс флага при успешной отправке
+        document.querySelector('form')?.addEventListener('submit', function() {
+            formChanged = false;
+        });
+    </script>
+}

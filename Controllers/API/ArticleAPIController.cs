@@ -1,239 +1,238 @@
 ﻿using Blog.Data;
 using Blog.Models;
+using Blog.ViewModels.Articles;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
-using Blog.ViewModels.Articles;
 
+namespace Blog.Controllers.API;
 
-namespace Blog.Controllers.API
+[ApiController]
+[Route("api/[controller]")]
+public class ArticlesAPIController : ControllerBase
 {
-    [ApiController]
-    [Route("api/[controller]")]
-    public class ArticlesAPIController : ControllerBase
+    private readonly BlogContext _context;
+
+    public ArticlesAPIController(BlogContext context)
     {
-        private readonly BlogContext _context;
-        public ArticlesAPIController(BlogContext context)
+        _context = context;
+    }
+
+    /// <summary>
+    /// POST: api/articles — создание статьи
+    /// </summary>
+    [Authorize(Policy = "UserOrModerator")]
+    [HttpPost]
+    public async Task<IActionResult> CreateArticle(ArticleCreateViewModel model)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(new { message = "Некорректные данные" });
+
+        // Получаем id текущего пользователя из токена ДО обращения к БД
+        var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(currentUserId))
+            return Unauthorized(new { message = "Требуется аутентификация" });
+
+        // Проверяем существование указанного автора
+        var author = await _context.Users.FindAsync(model.AuthorId);
+        if (author == null)
         {
-            _context = context;
+            ModelState.AddModelError("AuthorId", "Автор не найден");
+            return BadRequest(ModelState);
         }
 
-        /// <summary>
-        /// POST: api/Article — создание статьи
-        /// </summary>
-        [Authorize(Policy = "UserOrModerator")]
-        [HttpPost]
-        public async Task<IActionResult> CreateArticle([FromBody] ArticleCreateViewModel model)
+        // Проверка прав ДО выполнения остальных операций
+        bool isAdminOrModerator = User.IsInRole("Администратор") || User.IsInRole("Модератор");
+        bool isOwner = author.Id.ToString() == currentUserId;
+
+        if (!isAdminOrModerator && !isOwner)
+            return Forbid(); // Доступ запрещён — запрос к тегам не выполняется!
+
+        // Обработка тегов — ИСПРАВЛЕНО: SelectedTagIds вместо TagIds
+        List<Tag> tags = new List<Tag>();
+        if (model.SelectedTagIds != null && model.SelectedTagIds.Any())
         {
-            if (!ModelState.IsValid)
-                return BadRequest(new { message = "Некорректные данные" });
+            tags = await _context.Tags
+                .Where(t => model.SelectedTagIds.Contains(t.Id))
+                .ToListAsync();
 
-            // Получаем id текущего пользователя из токена ДО обращения к БД
-            var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (string.IsNullOrEmpty(currentUserId))
-                return Unauthorized(new { message = "Требуется аутентификация" });
-
-            // Проверяем существование указанного автора
-            var author = await _context.Users.FindAsync(model.AuthorId);
-            if (author == null)
+            if (tags.Count != model.SelectedTagIds.Distinct().Count())
             {
-                ModelState.AddModelError("AuthorId", "Автор не найден");
+                ModelState.AddModelError("SelectedTagIds", "Один или несколько тегов не найдены");
                 return BadRequest(ModelState);
             }
+        }
 
-            // Проверка прав ДО выполнения остальных операций
-            bool isAdminOrModerator = User.IsInRole("Администратор") || User.IsInRole("Модератор");
-            bool isOwner = author.Id.ToString() == currentUserId;
+        var article = new Article
+        {
+            Title = model.Title,
+            Content = model.Content,
+            AuthorId = model.AuthorId,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow,
+            ArticleTags = tags.Select(t => new ArticleTag { Tag = t }).ToList()
+        };
 
-            if (!isAdminOrModerator && !isOwner)
-                return Forbid(); // Доступ запрещён - запрос к тегам не выполняется!
+        _context.Articles.Add(article);
+        await _context.SaveChangesAsync();
 
-            // Обработка тегов только если права есть
-            List<Tag> tags = new List<Tag>();
-            if (model.TagIds != null && model.TagIds.Any())
+        return Ok(new { message = "Статья успешно создана", articleId = article.Id });
+    }
+
+    /// <summary>
+    /// PUT: api/articles/{id} — редактирование статьи
+    /// </summary>
+    [HttpPut("{id}")]
+    public async Task<IActionResult> EditArticle(int id, ArticleEditViewModel model)
+    {
+        if (id != model.Id)
+            return BadRequest(new { message = "ID статьи в URL и теле запроса не совпадают" });
+
+        if (!ModelState.IsValid)
+            return BadRequest(new { message = "Некорректные данные" });
+
+        // Получаем id текущего пользователя ДО загрузки статьи
+        var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(currentUserId))
+            return Unauthorized(new { message = "Требуется аутентификация" });
+
+        // Проверка существования статьи и прав доступа в одном запросе
+        var article = await _context.Articles
+            .Where(a => a.Id == id)
+            .Select(a => new
             {
-                tags = await _context.Tags
-                    .Where(t => model.TagIds.Contains(t.Id))
-                    .ToListAsync();
+                Article = a,
+                IsOwner = a.AuthorId.ToString() == currentUserId,
+                IsAdminOrModerator = User.IsInRole("Администратор") || User.IsInRole("Модератор")
+            })
+            .FirstOrDefaultAsync();
 
-                if (tags.Count != model.TagIds.Distinct().Count())
-                {
-                    ModelState.AddModelError("TagIds", "Один или несколько тегов не найдены");
-                    return BadRequest(ModelState);
-                }
-            }
+        if (article == null)
+            return NotFound(new { message = "Статья не найдена" });
 
-            var article = new Article
+        // Проверка прав ДО обновления
+        if (!article.IsAdminOrModerator && !article.IsOwner)
+            return Forbid();
+
+        // Обновляем данные
+        article.Article.Title = model.Title;
+        article.Article.Content = model.Content;
+        article.Article.UpdatedAt = DateTime.UtcNow;
+
+        _context.Articles.Update(article.Article);
+        await _context.SaveChangesAsync();
+
+        return Ok(new { message = "Статья успешно обновлена", articleId = article.Article.Id });
+    }
+
+    /// <summary>
+    /// DELETE: api/articles/{id} — удаление статьи
+    /// </summary>
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> DeleteArticle(int id)
+    {
+        // Получаем id текущего пользователя ДО загрузки статьи
+        var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(currentUserId))
+            return Unauthorized(new { message = "Требуется аутентификация" });
+
+        // Проверка существования статьи и прав в одном запросе
+        var article = await _context.Articles
+            .Where(a => a.Id == id)
+            .Select(a => new
             {
-                Title = model.Title,
-                Content = model.Content,
-                AuthorId = model.AuthorId,
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow,
-                ArticleTags = tags.Select(t => new ArticleTag { Tag = t }).ToList()
-            };
+                Article = a,
+                IsOwner = a.AuthorId.ToString() == currentUserId,
+                IsAdminOrModerator = User.IsInRole("Администратор") || User.IsInRole("Модератор")
+            })
+            .FirstOrDefaultAsync();
 
-            _context.Articles.Add(article);
-            await _context.SaveChangesAsync();
+        if (article == null)
+            return NotFound(new { message = "Статья не найдена" });
 
-            return Ok(new { message = "Статья успешно создана", articleId = article.Id });
-        }
+        if (!article.IsAdminOrModerator && !article.IsOwner)
+            return Forbid();
 
-        /// <summary>
-        /// PUT: api/Article/{id} — редактирование статьи
-        /// </summary>
-        [HttpPut("{id}")]
-        public async Task<IActionResult> EditArticle(int id, [FromBody] ArticleEditViewModel model)
-        {
-            if (id != model.Id)
-                return BadRequest(new { message = "ID статьи в URL и теле запроса не совпадают" });
+        _context.Articles.Remove(article.Article);
+        await _context.SaveChangesAsync();
 
-            if (!ModelState.IsValid)
-                return BadRequest(new { message = "Некорректные данные" });
+        return Ok(new { message = "Статья успешно удалена", articleId = id });
+    }
 
-            // Получаем id текущего пользователя ДО загрузки статьи
-            var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (string.IsNullOrEmpty(currentUserId))
-                return Unauthorized(new { message = "Требуется аутентификация" });
-
-            // Проверка существования статьи и прав доступа в одном запросе
-            var article = await _context.Articles
-                .Where(a => a.Id == id)
-                .Select(a => new
-                {
-                    Article = a,
-                    IsOwner = a.AuthorId.ToString() == currentUserId,
-                    IsAdminOrModerator = User.IsInRole("Администратор") || User.IsInRole("Модератор")
-                })
-                .FirstOrDefaultAsync();
-
-            if (article == null)
-                return NotFound(new { message = "Статья не найдена" });
-
-            // Проверка прав ДО обновления
-            if (!article.IsAdminOrModerator && !article.IsOwner)
-                return Forbid();
-
-            // Теперь безопасно обновляем
-            article.Article.Title = model.Title;
-            article.Article.Content = model.Content;
-            article.Article.UpdatedAt = DateTime.UtcNow;
-
-            _context.Articles.Update(article.Article);
-            await _context.SaveChangesAsync();
-
-            return Ok(new { message = "Статья успешно обновлена", articleId = article.Article.Id });
-        }
-
-        /// <summary>
-        /// DELETE: api/Article/{id} — удаление статьи
-        /// </summary>
-        [HttpDelete("{id}")]
-        public async Task<IActionResult> DeleteArticle(int id)
-        {
-            // Получаем id текущего пользователя ДО загрузки статьи
-            var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            if (string.IsNullOrEmpty(currentUserId))
-                return Unauthorized(new { message = "Требуется аутентификация" });
-
-            // Проверка существования статьи и прав доступа в одном запросе
-            var article = await _context.Articles
-                .Where(a => a.Id == id)
-                .Select(a => new
-                {
-                    Article = a,
-                    IsOwner = a.AuthorId.ToString() == currentUserId,
-                    IsAdminOrModerator = User.IsInRole("Администратор") || User.IsInRole("Модератор")
-                })
-                .FirstOrDefaultAsync();
-
-            if (article == null)
-                return NotFound(new { message = "Статья не найдена" });
-
-            if (!article.IsAdminOrModerator && !article.IsOwner)
-                return Forbid();
-
-            _context.Articles.Remove(article.Article);
-            await _context.SaveChangesAsync();
-
-            return Ok(new { message = "Статья успешно удалена", articleId = id });
-        }
-
-        /// <summary>
-        /// GET: api/Article — все статьи (доступно всем)
-        /// </summary>
-        [AllowAnonymous]
-        [HttpGet]
-        public async Task<IActionResult> GetAllArticles()
-        {
-            var articles = await _context.Articles
-                .Include(a => a.Author)
-                .Include(a => a.ArticleTags)
+    /// <summary>
+    /// GET: api/articles — все статьи (доступно всем)
+    /// </summary>
+    [AllowAnonymous]
+    [HttpGet]
+    public async Task<IActionResult> GetAllArticles()
+    {
+        var articles = await _context.Articles
+            .Include(a => a.Author)
+            .Include(a => a.ArticleTags)
                 .ThenInclude(at => at.Tag)
-                .Select(a => new
+            .Select(a => new
+            {
+                a.Id,
+                a.Title,
+                a.Content,
+                Author = a.Author != null ? new
                 {
-                    a.Id,
-                    a.Title,
-                    a.Content,
-                    Author = a.Author != null ? new
-                    {
-                        Id = a.Author.Id,
-                        Username = a.Author.Username,
-                        Email = a.Author.Email
-                    } : null,
-                    Tags = a.ArticleTags.Select(at => new
-                    {
-                        at.Tag.Id,
-                        at.Tag.Name
-                    }).ToList(),
-                    a.CreatedAt,
-                    a.UpdatedAt
-                })
-                .ToListAsync();
+                    Id = a.Author.Id,
+                    Username = a.Author.Username,
+                    Email = a.Author.Email
+                } : null,
+                Tags = a.ArticleTags.Select(at => new
+                {
+                    at.Tag.Id,
+                    at.Tag.Name
+                }).ToList(),
+                a.CreatedAt,
+                a.UpdatedAt
+            })
+            .ToListAsync();
 
-            return Ok(articles);
-        }
+        return Ok(articles);
+    }
 
-        /// <summary>
-        /// GET: api/Article/author/{authorId} — статьи конкретного автора
-        /// Доступно всем (публичный просмотр)
-        /// </summary>
-        [HttpGet("author/{authorId}")]
-        public async Task<IActionResult> GetByAuthor(int authorId)
-        {
-            // Проверяем существование автора ДО загрузки статей
-            var authorExists = await _context.Users.AnyAsync(u => u.Id == authorId);
-            if (!authorExists)
-                return NotFound(new { message = "Автор не найден" });
+    /// <summary>
+    /// GET: api/articles/author/{authorId} — статьи конкретного автора
+    /// Доступно всем (публичный просмотр)
+    /// </summary>
+    [HttpGet("author/{authorId}")]
+    public async Task<IActionResult> GetByAuthor(int authorId)
+    {
+        // Проверяем существование автора ДО загрузки статей
+        var authorExists = await _context.Users.AnyAsync(u => u.Id == authorId);
+        if (!authorExists)
+            return NotFound(new { message = "Автор не найден" });
 
-            var articles = await _context.Articles
-                .Where(a => a.AuthorId == authorId)
-                .Include(a => a.Author)
-                .Include(a => a.ArticleTags)
+        var articles = await _context.Articles
+            .Where(a => a.AuthorId == authorId)
+            .Include(a => a.Author)
+            .Include(a => a.ArticleTags)
                 .ThenInclude(at => at.Tag)
-                .Select(a => new
+            .Select(a => new
+            {
+                a.Id,
+                a.Title,
+                a.Content,
+                Author = a.Author != null ? new
                 {
-                    a.Id,
-                    a.Title,
-                    a.Content,
-                    Author = a.Author != null ? new
-                    {
-                        a.Author.Id,
-                        a.Author.Username,
-                        a.Author.Email
-                    } : null,
-                    Tags = a.ArticleTags.Select(at => new
-                    {
-                        at.Tag.Id,
-                        at.Tag.Name
-                    }).ToList(),
-                    a.CreatedAt,
-                    a.UpdatedAt
-                })
-                .ToListAsync();
+                    a.Author.Id,
+                    a.Author.Username,
+                    a.Author.Email
+                } : null,
+                Tags = a.ArticleTags.Select(at => new
+                {
+                    at.Tag.Id,
+                    at.Tag.Name
+                }).ToList(),
+                a.CreatedAt,
+                a.UpdatedAt
+            })
+            .ToListAsync();
 
-            return Ok(articles);
-        }
+        return Ok(articles);
     }
 }

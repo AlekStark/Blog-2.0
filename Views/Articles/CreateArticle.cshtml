@@ -39,21 +39,52 @@
             <label asp-for="Content" class="form-label fw-bold">Текст статьи</label>
             <textarea asp-for="Content" class="form-control" rows="10"
                       placeholder="Напишите текст вашей статьи..."></textarea>
-@*             <span asp-validation-for="Content" class="text-danger small"></span>
+            <span asp-validation-for="Content" class="text-danger small"></span>
             <small class="form-text text-muted">
-                Минимум 50 символов. Используйте Markdown для форматирования.
-            </small> *@
+                Минимум 50 символов.
+            </small>
         </div>
 
-        <!-- Теги (опционально) -->
+        <!-- Теги с чекбоксами -->
         <div class="mb-3">
-            <label asp-for="TagIds" class="form-label fw-bold">Теги</label>
-            <input asp-for="TagIds" class="form-control"
-                   placeholder="ID тегов через запятую, например: 1,2,3" />
-            <small class="form-text text-muted">
-                Опционально. Введите ID существующих тегов через запятую.
-            </small>
-            <span asp-validation-for="TagIds" class="text-danger small"></span>
+            <label class="form-label fw-bold">Теги</label>
+
+            @if (Model.AvailableTags != null && Model.AvailableTags.Any())
+            {
+                <div class="border rounded p-3" style="max-height: 200px; overflow-y: auto;">
+                    <div class="row row-cols-1 row-cols-md-2 g-2">
+                        @foreach (var tag in Model.AvailableTags)
+                        {
+                            var isChecked = Model.SelectedTagIds?.Contains(tag.Id) == true;
+
+                            <div class="col">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox"
+                                           name="SelectedTagIds" value="@tag.Id"
+                                           id="tag-@tag.Id" checked="@isChecked" />
+                                    <label class="form-check-label" for="tag-@tag.Id">
+                                        <i class="bi bi-tag me-1"></i>@tag.Name
+                                    </label>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <small class="form-text text-muted mt-1">
+                    Отметьте подходящие теги для статьи.
+                </small>
+            }
+            else
+            {
+                <div class="alert alert-info py-2 mb-0">
+                    <i class="bi bi-info-circle me-1"></i>
+                    Тегов пока нет.
+                    <a asp-controller="Tags" asp-action="CreateTags" class="alert-link">
+                        Создать первый тег
+                    </a>
+                </div>
+            }
         </div>
 
         <!-- Кнопки -->
@@ -69,30 +100,22 @@
     </form>
 </div>
 
-@* @section Scripts {
+@section Scripts {
     <partial name="_ValidationScriptsPartial" />
 
-    <!-- Дополнительные скрипты для улучшения UX -->
     <script>
-        // Автоподсчет символов в тексте статьи
-        document.getElementById('Content')?.addEventListener('input', function(e) {
-            const charCount = e.target.value.length;
-            let warning = '';
-
-            if (charCount < 50) {
-                warning = '<small class="text-warning">Минимум 50 символов!</small>';
-            } else {
-                warning = `<small class="text-success">${charCount} символов</small>`;
-            }
-
-            // Добавляем счетчик под полем ввода
-            let counter = document.querySelector('#Content + .char-counter');
-            if (!counter) {
-                counter = document.createElement('div');
-                counter.className = 'char-counter mt-1';
-                e.target.parentNode.appendChild(counter);
-            }
-            counter.innerHTML = warning;
+        // Подсветка выбранных тегов
+        document.querySelectorAll('.form-check-input[type="checkbox"]').forEach(cb => {
+            cb.addEventListener('change', function() {
+                const label = this.nextElementSibling;
+                if (this.checked) {
+                    label.classList.add('fw-bold');
+                    label.style.color = '#0d6efd';
+                } else {
+                    label.classList.remove('fw-bold');
+                    label.style.color = '';
+                }
+            });
         });
     </script>
-} *@
+}

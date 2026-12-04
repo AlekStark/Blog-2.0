@@ -1,5 +1,6 @@
 ﻿using Blog.Models;
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace Blog.ViewModels.Articles;
 
@@ -15,9 +16,15 @@ public class ArticleEditViewModel
     [MinLength(50)]
     public string Content { get; set; } = "";
 
-    // Теги через запятую (для отображения в форме)
-    public string? TagNames { get; set; }
+    // === ДЛЯ WEB: выбранные ID тегов из чекбоксов формы ===
+    // Имя "SelectedTagIds" = name атрибутов чекбоксов в HTML
+    public List<int>? SelectedTagIds { get; set; } = new();
 
-    // Все доступные теги для выпадающего списка
-    public List<Tag>? AllTags { get; set; }
+    // === ДЛЯ WEB: все доступные теги (заполняется контроллером, НЕ из формы) ===
+    [JsonIgnore] // Не сериализуем в JSON для API
+    public List<Tag>? AvailableTags { get; set; }
+
+    // === ДЛЯ API: ID тегов через запятую (опционально, если API шлёт строкой) ===
+    [JsonIgnore] // Не используется при десериализации JSON
+    public string? TagNames { get; set; }
 }

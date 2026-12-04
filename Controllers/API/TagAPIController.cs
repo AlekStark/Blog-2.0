@@ -12,10 +12,10 @@ using System.Threading.Tasks;
 namespace Blog.Controllers.API
 {
     [Route("api/[controller]")]
-    public class TagController : ControllerBase
+    public class TagAPIController : ControllerBase
     {
         private readonly BlogContext _context;
-        public TagController(BlogContext context)
+        public TagAPIController(BlogContext context)
         {
             _context = context;
         }

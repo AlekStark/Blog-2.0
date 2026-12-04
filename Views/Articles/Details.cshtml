@@ -13,15 +13,15 @@
         @if (canEdit)
         {
             <div class="btn-group" role="group">
-                <a asp-controller="Articles" asp-action="Edit"
+                <a asp-controller="Articles" asp-action="EditArticleWeb"
                    asp-route-id="@Model.Id"
                    class="btn btn-outline-primary btn-sm me-2">
-                    <i class="bi bi-pencil"></i> Редактировать
+                    <i class="bi bi-pencil">Редактировать</i>
                 </a>
-                <form asp-controller="Articles" asp-action="Delete" method="post"
+                <form asp-controller="Articles" asp-action="DeleteArticleWeb" method="post"
                       asp-route-id="@Model.Id" onsubmit="return confirm('Удалить статью?')">
                     <button type="submit" class="btn btn-danger btn-sm">
-                        <i class="bi bi-trash"></i> Удалить
+                        <i class="bi bi-trash">Удалить</i>
                     </button>
                 </form>
             </div>
@@ -30,16 +30,23 @@
 
     <!-- Информация об авторе и дате -->
     <div class="mb-4 text-muted small">
-        <span><i class="bi bi-person me-1"></i>Автор: @(Model.Author?.Username ?? "Аноним")</span>
+        <a asp-controller="Articles" asp-action="ArticlesByAuthor"
+           asp-route-authorId="@Model.AuthorId"
+           class="text-decoration-none text-dark">
+            <i class="bi bi-person me-1">Автор: @(Model.Author?.Username ?? "Аноним")</i>
+        </a>
         <span class="mx-3">|</span>
-        <span><i class="bi bi-calendar me-1"></i>Опубликовано: @Model.CreatedAt.ToString("dd.MM.yyyy HH:mm")</span>
+        <span>
+            <i class="bi bi-calendar me-1">Опубликовано: @Model.CreatedAt.ToString("dd.MM.yyyy HH:mm")</i>
+        </span>
 
         <!-- Проверяем, отличается ли дата обновления от даты создания -->
         @if (Model.UpdatedAt != default(DateTime) && Model.UpdatedAt != Model.CreatedAt)
         {
             <span class="ms-3">
-                <i class="bi bi-clock-history me-1"></i>
-                Обновлено: @Model.UpdatedAt.ToString("dd.MM.yyyy HH:mm")
+                <i class="bi bi-clock-history me-1">
+                        Обновлено: @Model.UpdatedAt.ToString("dd.MM.yyyy HH:mm")
+                    </i>
             </span>
         }
     </div>
@@ -48,7 +55,7 @@
     @if (Model.ArticleTags != null && Model.ArticleTags.Any())
     {
         <div class="mb-4">
-            <strong><i class="bi bi-tags me-2"></i>Теги:</strong>
+                <strong><i class="bi bi-tags me-2">Теги:</i></strong>
             <div class="d-flex flex-wrap gap-2 mt-2">
                 @foreach (var articleTag in Model.ArticleTags)
                 {
@@ -70,14 +77,86 @@
             </div>
         </div>
     </div>
-
+    <!-- Ссылка возврата к списку статей (внизу страницы, прижата к левому краю, как гиперссылка) -->
+    <div class="mt-5 mb-4">
+        <a asp-controller="Articles" asp-action="Articles"
+           class="text-decoration-none text-primary fw-medium"
+           style="font-size: 0.9rem;">
+            ← Вернуться к списку статей
+        </a>
+    </div>
     <!-- Комментарии -->
-@*     <div class="mt-5">
-        <partial name="_CommentsSection" model="new { ArticleId = Model.Id }" />
-    </div> *@
+    @{
+        var comments = ViewBag.ArticleComments as List<Blog.Models.Comment> ?? new List<Blog.Models.Comment>();
+    }
+
+    @if (!comments.Any())
+    {
+        <p class="text-muted">Комментариев пока нет.</p>
+    }
+    else
+    {
+        @foreach (var comment in comments)
+        {
+            <div class="card mb-3 shadow-sm border-start border-4 border-primary">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between mb-2">
+                        <h6 class="mb-0 fw-medium">
+                            <i class="bi bi-person me-1">
+                                    @(comment.User?.Username ?? "Аноним")
+                                </i>
+                        </h6>
+                        <small class="text-muted">
+                            @comment.CreatedAt.ToString("dd.MM.yyyy HH:mm")
+                        </small>
+                    </div>
+                    <p class="card-text mb-0 mt-2">@comment.Content</p>
+                </div>
+            </div>
+        }
+    }
+    <!-- Форма добавления комментария -->
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <div class="card shadow-sm mt-4">
+            <div class="card-header bg-light">
+                    <h5><i class="bi bi-chat-left-text me-2">Добавить комментарий</i></h5>
+            </div>
+            <div class="card-body">
+                <form asp-controller="Comments" asp-action="CreateComment" method="post">
+                    @Html.AntiForgeryToken()
+
+                    <!-- Скрытое поле с ID статьи -->
+                    <input type="hidden" name="ArticleId" value="@Model.Id" />
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Текст комментария</label>
+                        <textarea name="Content" class="form-control" rows="4"
+                                  placeholder="Напишите ваш комментарий..." required
+                                  maxlength="1000"></textarea>
+                        <div class="form-text small">
+                            От 3 до 1000 символов.
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-send me-1">Отправить комментарий</i>
+                    </button>
+                </form>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-info mt-4">
+            <i class="bi bi-info-circle me-2">
+                    Чтобы оставить комментарий, <a asp-controller="Auth" asp-action="Login">войдите в систему</a>.
+                </i>
+        </div>
+    }
 </div>
 
-@* @section Styles {
+ @section Styles {
     <style>
         .article-content {
             line-height: 1.8;
@@ -102,5 +181,20 @@
                 padding: 0.2em 0.4em;
                 border-radius: 3px;
             }
+        .mt-5.mb-4 a {
+            transition: color 0.2s ease, text-decoration-color 0.2s ease;
+            text-decoration-thickness: 2px;
+            text-underline-offset: 4px;
+        }
+
+            .mt-5.mb-4 a:hover {
+                color: #0a58ca !important; /* Темнее при наведении */
+                text-decoration: underline !important; /* Подчёркивание */
+                text-decoration-color: #0a58ca; /* Цвет подчёркивания */
+            }
+
+            .mt-5.mb-4 a:active {
+                color: #0d4a9e !important; /* Ещё темнее при клике */
+            }
     </style>
-} *@
+} 

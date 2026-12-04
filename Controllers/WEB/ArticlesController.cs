@@ -18,53 +18,103 @@ public class ArticlesController : Controller
         _context = context;
     }
 
-    // GET: /Articles - список всех статей
+    #region  - Все статьи
+    // GET: /Articles/Articles — список всех статей
+    [AllowAnonymous]
     [HttpGet]
     public async Task<IActionResult> Articles()
     {
         var articles = await _context.Articles
-            .Include(a => a.Author) // Загружаем автора
-            .Include(a => a.ArticleTags) // ← ДОБАВЬ ЭТУ СТРОКУ!
-                .ThenInclude(at => at.Tag) // ← И ЭТУ ТОЖЕ!
+            .Include(a => a.Author)
+            .Include(a => a.ArticleTags)
+                .ThenInclude(at => at.Tag)
             .OrderByDescending(a => a.CreatedAt)
             .ToListAsync();
 
+        ViewBag.CanCreate = User.Identity?.IsAuthenticated == true &&
+            (User.IsInRole("Пользователь") || User.IsInRole("Модератор") || User.IsInRole("Администратор"));
+
         return View(articles);
     }
-
-    // GET: /Articles/Create - форма создания
+    #endregion
+    #region - Создание статьи
+    // GET: /Articles/CreateArticle — форма создания с чекбоксами тегов
     [Authorize]
     [HttpGet]
-    public IActionResult CreateArticle()
+    public async Task<IActionResult> CreateArticle()
     {
-        return View();
+        var viewModel = new ArticleCreateViewModel
+        {
+            // Загружаем ВСЕ теги из БД для отображения чекбоксов
+            AvailableTags = await _context.Tags
+                .OrderBy(t => t.Name)
+                .ToListAsync()
+        };
+
+        return View(viewModel);
     }
 
+    // POST: /Articles/CreateArticle — создание статьи с выбранными тегами
+    [Authorize]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateArticle(ArticleCreateViewModel model)
     {
+        // Если данные невалидны — возвращаем форму с тегами
         if (!ModelState.IsValid)
+        {
+            model.AvailableTags = await _context.Tags.OrderBy(t => t.Name).ToListAsync();
             return View(model);
+        }
 
+        // Получаем ID текущего пользователя из токена
         var currentUserIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(currentUserIdStr))
             return Unauthorized();
 
-        // Преобразуем строку в int
         if (!int.TryParse(currentUserIdStr, out int currentUserId))
         {
             ModelState.AddModelError("", "Неверный формат идентификатора пользователя");
+            model.AvailableTags = await _context.Tags.OrderBy(t => t.Name).ToListAsync();
             return View(model);
         }
 
+        // Проверяем права: пользователь может создать статью только от своего имени
+        // (или админ/модератор — от любого)
+        bool isAdminOrModerator = User.IsInRole("Администратор") || User.IsInRole("Модератор");
+
+        // В этой версии AuthorId всегда = текущему пользователю
+        // (поле AuthorId из формы не используем для WEB)
+        int finalAuthorId = currentUserId;
+
+        // === ОБРАБОТКА ТЕГОВ (флаги/чекбоксы) ===
+        List<Tag> selectedTags = new List<Tag>();
+
+        if (model.SelectedTagIds != null && model.SelectedTagIds.Any())
+        {
+            // Получаем теги по выбранным ID из чекбоксов
+            selectedTags = await _context.Tags
+                .Where(t => model.SelectedTagIds.Contains(t.Id))
+                .ToListAsync();
+
+            // Проверяем что все указанные теги найдены
+            if (selectedTags.Count != model.SelectedTagIds.Distinct().Count())
+            {
+                ModelState.AddModelError("", "Один или несколько выбранных тегов не найдены");
+                model.AvailableTags = await _context.Tags.OrderBy(t => t.Name).ToListAsync();
+                return View(model);
+            }
+        }
+
+        // Создаём статью
         var article = new Article
         {
-            Title = model.Title,
+            Title = model.Title.Trim(),
             Content = model.Content,
-            AuthorId = currentUserId, // Теперь присваиваем int
+            AuthorId = finalAuthorId,
             CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
+            UpdatedAt = DateTime.UtcNow,
+            ArticleTags = selectedTags.Select(t => new ArticleTag { Tag = t }).ToList()
         };
 
         _context.Articles.Add(article);
@@ -74,75 +124,107 @@ public class ArticlesController : Controller
         return RedirectToAction("Articles");
     }
 
-    // GET: /Articles/Details/{id} - детальный просмотр статьи
+    #endregion
+    #region — детальный просмотр
+
+    // GET: /Articles/Details/{id} — детальный просмотр
     [AllowAnonymous]
     [HttpGet("{id}")]
     public async Task<IActionResult> Details(int id)
     {
         var article = await _context.Articles
-            .Include(a => a.Author) // Загружаем автора
+            .Include(a => a.Author)
             .Include(a => a.ArticleTags)
-                .ThenInclude(at => at.Tag) // Загружаем теги
+                .ThenInclude(at => at.Tag)
             .FirstOrDefaultAsync(a => a.Id == id);
+
+        ViewBag.ArticleComments = await _context.Comments
+            .Where(c => c.ArticleId == id)
+            .Include(c => c.User)
+            .OrderByDescending(c => c.CreatedAt)
+            .ToListAsync();
 
         if (article == null)
             return NotFound();
 
-        // Получаем ID текущего пользователя как строку
+        // Проверка прав для отображения кнопок редактирования
         var currentUserIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        bool canEdit = false;
 
-        // Преобразуем в int для сравнения, если пользователь авторизован
-        bool isAuthor = false;
-        if (!string.IsNullOrEmpty(currentUserIdStr))
+        if (!string.IsNullOrEmpty(currentUserIdStr) &&
+            int.TryParse(currentUserIdStr, out int currentUserId))
         {
-            // Если AuthorId в базе int, преобразуем строку в число
-            if (int.TryParse(currentUserIdStr, out int currentUserId))
-            {
-                isAuthor = article.AuthorId == currentUserId;
-            }
+            bool isAuthor = article.AuthorId == currentUserId;
+            bool isAdmin = User.IsInRole("Администратор");
+            canEdit = isAuthor || isAdmin;
         }
 
-        bool isAdmin = User.IsInRole("Администратор");
-        bool canEdit = isAuthor || isAdmin;
-
         ViewBag.CanEdit = canEdit;
-
         return View(article);
     }
+    #endregion
 
+    #region — WEB редактирование статьи
+
+    // GET: /Articles/Edit/{id} — форма редактирования
+    [Authorize]
     [HttpGet("Edit/{id}")]
-    public async Task<IActionResult> Edit(int id)
+    public async Task<IActionResult> EditArticleWeb(int id)
     {
+        // Загружаем статью с тегами
         var article = await _context.Articles
             .Include(a => a.ArticleTags)
                 .ThenInclude(at => at.Tag)
             .FirstOrDefaultAsync(a => a.Id == id);
 
-        if (article == null) return NotFound();
+        if (article == null)
+            return NotFound();
 
-        // Проверка прав доступа...
+        // Проверка прав доступа
+        var currentUserIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(currentUserIdStr))
+            return Unauthorized();
 
+        int.TryParse(currentUserIdStr, out int currentUserId);
+        bool isOwner = article.AuthorId == currentUserId;
+        bool isAdmin = User.IsInRole("Администратор") || User.IsInRole("Модератор");
+
+        if (!isOwner && !isAdmin)
+            return Forbid();
+
+        // Формируем ViewModel для формы
         var viewModel = new ArticleEditViewModel
         {
             Id = article.Id,
             Title = article.Title,
             Content = article.Content,
-            TagNames = string.Join(", ",
-                article.ArticleTags?.Select(at => at.Tag.Name) ?? Enumerable.Empty<string>()),
-            AllTags = await _context.Tags.OrderBy(t => t.Name).ToListAsync()
+            SelectedTagIds = article.ArticleTags?.Select(at => at.TagId).ToList() ?? new List<int>(),
+            AvailableTags = await _context.Tags.OrderBy(t => t.Name).ToListAsync()
         };
 
-        return View(viewModel);
+        return View("EditArticle",viewModel); // ← Возвращаем View, а не JSON!
     }
 
+    // POST: /Articles/Edit/{id} — сохранение изменений (WEB)
+    [Authorize]
     [HttpPost("Edit/{id}")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int id, ArticleEditViewModel model)
+    public async Task<IActionResult> EditArticleWeb(int id, ArticleEditViewModel model)
     {
         if (id != model.Id)
-            return BadRequest();
+        {
+            ModelState.AddModelError("", "ID статьи в URL и теле запроса не совпадают");
+            model.AvailableTags = await _context.Tags.OrderBy(t => t.Name).ToListAsync();
+            return View(model);
+        }
 
-        // Загружаем статью ДО проверки прав!
+        if (!ModelState.IsValid)
+        {
+            model.AvailableTags = await _context.Tags.OrderBy(t => t.Name).ToListAsync();
+            return View(model);
+        }
+
+        // Загружаем статью
         var article = await _context.Articles
             .Include(a => a.ArticleTags)
             .FirstOrDefaultAsync(a => a.Id == id);
@@ -150,62 +232,33 @@ public class ArticlesController : Controller
         if (article == null)
             return NotFound();
 
-        // Проверка прав доступа - теперь у нас есть article
+        // Проверка прав доступа
         var currentUserIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        bool isAuthor = false;
-        bool isAdmin = User.IsInRole("Администратор");
+        if (string.IsNullOrEmpty(currentUserIdStr))
+            return Unauthorized();
 
-        if (!string.IsNullOrEmpty(currentUserIdStr))
-        {
-            if (int.TryParse(currentUserIdStr, out int parsedUserId))
-            {
-                isAuthor = article.AuthorId == parsedUserId; // Теперь работает!
-            }
-        }
+        int.TryParse(currentUserIdStr, out int currentUserId);
+        bool isOwner = article.AuthorId == currentUserId;
+        bool isAdmin = User.IsInRole("Администратор") || User.IsInRole("Модератор");
 
-        if (!isAuthor && !isAdmin)
+        if (!isOwner && !isAdmin)
             return Forbid();
 
-        if (!ModelState.IsValid)
-        {
-            model.AllTags = await _context.Tags.OrderBy(t => t.Name).ToListAsync();
-            return View(model);
-        }
-
-        // Обновляем данные статьи - переменная article доступна!
+        // Обновляем данные статьи
         article.Title = model.Title.Trim();
         article.Content = model.Content;
         article.UpdatedAt = DateTime.UtcNow;
 
-        // ОБРАБОТКА ТЕГОВ
-        if (!string.IsNullOrWhiteSpace(model.TagNames))
+        // Обновляем теги из чекбоксов
+        if (model.SelectedTagIds != null && model.SelectedTagIds.Any())
         {
-            var tagNames = model.TagNames.Split(',')
-                .Select(s => s.Trim())
-                .Where(s => !string.IsNullOrEmpty(s))
-                .Distinct()
-                .ToList();
-
             // Удаляем старые связи
             _context.ArticleTags.RemoveRange(article.ArticleTags);
 
-            foreach (var tagName in tagNames)
+            // Добавляем новые
+            foreach (var tagId in model.SelectedTagIds.Distinct())
             {
-                var existingTag = await _context.Tags
-                    .FirstOrDefaultAsync(t => t.Name.ToLower() == tagName.ToLower());
-
-                if (existingTag == null)
-                {
-                    existingTag = new Tag { Name = tagName };
-                    _context.Tags.Add(existingTag);
-                    await _context.SaveChangesAsync(); // Сохраняем чтобы получить Id
-                }
-
-                article.ArticleTags.Add(new ArticleTag
-                {
-                    TagId = existingTag.Id,
-                    ArticleId = article.Id
-                });
+                article.ArticleTags.Add(new ArticleTag { TagId = tagId, ArticleId = article.Id });
             }
         }
         else
@@ -213,9 +266,124 @@ public class ArticlesController : Controller
             _context.ArticleTags.RemoveRange(article.ArticleTags);
         }
 
+        _context.Articles.Update(article);
         await _context.SaveChangesAsync();
 
         TempData["SuccessMessage"] = "Статья успешно обновлена!";
-        return RedirectToAction("Details", new { id = article.Id });
+        return RedirectToAction("Details", new { id = article.Id }); // ← Редирект, а не Ok()
     }
+
+    #endregion
+    #region — Удаление статьи (WEB)
+
+    // POST: /Articles/Delete/{id} — удаление статьи (веб-версия)
+    [Authorize]
+    [HttpPost("Delete/{id}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteArticleWeb(int id)
+    {
+        // Получаем id текущего пользователя ДО загрузки статьи
+        var currentUserIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(currentUserIdStr))
+            return Unauthorized();
+
+        // Преобразуем в int
+        if (!int.TryParse(currentUserIdStr, out int currentUserId))
+        {
+            TempData["ErrorMessage"] = "Неверный формат идентификатора пользователя";
+            return RedirectToAction("Articles");
+        }
+
+        // Проверка существования статьи и прав доступа в одном запросе
+        var article = await _context.Articles
+            .Where(a => a.Id == id)
+            .Select(a => new
+            {
+                Article = a,
+                IsOwner = a.AuthorId == currentUserId, // Сравниваем int с int!
+                IsAdminOrModerator = User.IsInRole("Администратор") || User.IsInRole("Модератор")
+            })
+            .FirstOrDefaultAsync();
+
+        if (article == null)
+        {
+            TempData["ErrorMessage"] = "Статья не найдена";
+            return RedirectToAction("Articles");
+        }
+
+        // Проверка прав ДО удаления
+        if (!article.IsAdminOrModerator && !article.IsOwner)
+        {
+            TempData["ErrorMessage"] = "У вас нет прав для удаления этой статьи";
+            return RedirectToAction("Details", new { id = article.Article.Id });
+        }
+
+        // Удаляем статью
+        _context.Articles.Remove(article.Article);
+        await _context.SaveChangesAsync();
+
+        TempData["SuccessMessage"] = "Статья успешно удалена!";
+        return RedirectToAction("Articles"); // ← Редирект на список, а не Ok()
+    }
+
+    #endregion
+
+    #region Получение списка статей (WEB)
+
+    /// <summary>
+    /// GET: /Articles/GetAllArticles — список всех статей (веб-версия)
+    /// </summary>
+    [AllowAnonymous]
+    [HttpGet]
+    public async Task<IActionResult> GetAllArticles()
+    {
+        var articles = await _context.Articles
+            .Include(a => a.Author)
+            .Include(a => a.ArticleTags)
+                .ThenInclude(at => at.Tag)
+            .OrderByDescending(a => a.CreatedAt)
+            .ToListAsync();
+
+        // Определяем, можно ли показывать кнопку создания
+        ViewBag.CanCreateArticle = User.Identity?.IsAuthenticated == true &&
+            (User.IsInRole("Пользователь") || User.IsInRole("Модератор") || User.IsInRole("Администратор"));
+
+        // Передаём список статей в представление
+        return View("Articles",articles);
+    }
+
+    #endregion
+
+    #region — Статьи конкретного автора (WEB)
+
+    [AllowAnonymous]
+    [HttpGet("Author/{authorId}")]
+    public async Task<IActionResult> ArticlesByAuthor(int authorId)
+    {
+        // Проверяем существование автора ДО загрузки статей
+        var authorExists = await _context.Users.AnyAsync(u => u.Id == authorId);
+        if (!authorExists)
+        {
+            TempData["ErrorMessage"] = "Автор не найден";
+            return RedirectToAction("Articles"); // Редирект на общий список
+        }
+
+        // Загружаем статьи автора
+        var articles = await _context.Articles
+            .Where(a => a.AuthorId == authorId)
+            .Include(a => a.Author)
+            .Include(a => a.ArticleTags)
+                .ThenInclude(at => at.Tag)
+            .OrderByDescending(a => a.CreatedAt)
+            .ToListAsync();
+
+        // Передаём имя автора для заголовка страницы
+        var author = await _context.Users.FindAsync(authorId);
+        ViewBag.AuthorName = author?.Username ?? "Неизвестный автор";
+        ViewBag.AuthorId = authorId;
+
+        return View(articles); // ← View, а не Ok()!
+    }
+
+    #endregion
 }
