@@ -220,7 +220,6 @@ public class UserController : Controller
 
     #region Получение пользователей (только Admin)
 
-    // GET: /User/List - список всех пользователей
     [Authorize(Roles = "Администратор")]
     [HttpGet]
     public async Task<IActionResult> GetAllUsers()
@@ -228,18 +227,19 @@ public class UserController : Controller
         var users = await _context.Users
             .Include(u => u.UserRoles)
                 .ThenInclude(ur => ur.Role)
-            .Select(u => new
+            .OrderBy(u => u.Username)
+            .Select(u => new UserListViewModel
             {
-                u.Id,
-                u.Username,
-                u.Email,
-                u.CreatedAt,
-                u.UpdatedAt,
+                Id = u.Id,
+                Username = u.Username,
+                Email = u.Email,
+                CreatedAt = u.CreatedAt,
+                UpdatedAt = u.UpdatedAt,
                 Roles = u.UserRoles.Select(ur => ur.Role.Name).ToList()
             })
-                            .ToListAsync();
+            .ToListAsync();
 
-        return View(users);
+        return View(users); // ← строгая типизация!
     }
 
     // GET: /User/Profile - просмотр своего профиля

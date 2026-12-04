@@ -79,11 +79,9 @@
     </div>
     <!-- Ссылка возврата к списку статей (внизу страницы, прижата к левому краю, как гиперссылка) -->
     <div class="mt-5 mb-4">
-        <a asp-controller="Articles" asp-action="Articles"
-           class="text-decoration-none text-primary fw-medium"
-           style="font-size: 0.9rem;">
-            ← Вернуться к списку статей
-        </a>
+        <a asp-controller="Articles" asp-action="Articles" class="article-back-link"> 
+            ← Вернуться к списку статей 
+            </a>
     </div>
     <!-- Комментарии -->
     @{
@@ -155,46 +153,3 @@
         </div>
     }
 </div>
-
- @section Styles {
-    <style>
-        .article-content {
-            line-height: 1.8;
-            font-size: 1.1rem;
-        }
-
-            .article-content h1, .article-content h2, .article-content h3 {
-                margin-top: 1.5rem;
-                color: #1a202c;
-            }
-
-            .article-content pre {
-                background: #f6f8fa;
-                padding: 1rem;
-                border-radius: 6px;
-                overflow-x: auto;
-            }
-
-            .article-content code {
-                font-family: 'Consolas', monospace;
-                background: #f6f8fa;
-                padding: 0.2em 0.4em;
-                border-radius: 3px;
-            }
-        .mt-5.mb-4 a {
-            transition: color 0.2s ease, text-decoration-color 0.2s ease;
-            text-decoration-thickness: 2px;
-            text-underline-offset: 4px;
-        }
-
-            .mt-5.mb-4 a:hover {
-                color: #0a58ca !important; /* Темнее при наведении */
-                text-decoration: underline !important; /* Подчёркивание */
-                text-decoration-color: #0a58ca; /* Цвет подчёркивания */
-            }
-
-            .mt-5.mb-4 a:active {
-                color: #0d4a9e !important; /* Ещё темнее при клике */
-            }
-    </style>
-} 

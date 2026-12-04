@@ -99,23 +99,3 @@
         </div>
     </form>
 </div>
-
-@section Scripts {
-    <partial name="_ValidationScriptsPartial" />
-
-    <script>
-        // Подсветка выбранных тегов
-        document.querySelectorAll('.form-check-input[type="checkbox"]').forEach(cb => {
-            cb.addEventListener('change', function() {
-                const label = this.nextElementSibling;
-                if (this.checked) {
-                    label.classList.add('fw-bold');
-                    label.style.color = '#0d6efd';
-                } else {
-                    label.classList.remove('fw-bold');
-                    label.style.color = '';
-                }
-            });
-        });
-    </script>
-}
