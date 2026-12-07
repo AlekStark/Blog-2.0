@@ -76,6 +76,11 @@ public class Program
             options.AddPolicy("AdminOrModerator", policy =>
                 policy.RequireRole("Администратор", "Модератор"));
         });
+        builder.Services.ConfigureApplicationCookie(options => 
+        {
+            options.AccessDeniedPath = "/Error/AccessDenied"; // ← 403
+            options.LoginPath = "/Auth/Login"; // ← вход
+        });
 
         var app = builder.Build();
 
@@ -122,7 +127,7 @@ public class Program
             name: "default",
             pattern: "{controller=Home}/{action=Index}/{id?}")
             .WithStaticAssets();
-
+        app.MapFallbackToController("NotFound", "Error");
         app.Run();
     }
 }

@@ -1,0 +1,64 @@
+﻿@model Blog.ViewModels.Tags.TagEditViewModel
+
+@{
+    ViewData["Title"] = "Редактирование тега";
+}
+
+<!-- БЛОК 1: Ссылка возврата — в самом верху (как на странице статьи и создания тега) -->
+<div class="container mt-4 mb-2">
+    <a asp-controller="Tags" asp-action="AllTags"
+       class="article-back-link d-inline-block">
+        ← Вернуться к списку тегов
+    </a>
+</div>
+
+<!-- БЛОК 2: Хедер -->
+<div class="container mt-2">
+    <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
+        <h1 class="mb-0">Редактирование тега</h1>
+    </div>
+
+    <!-- БЛОК 3: Тонкая полоска-разделитель -->
+    <div class="my-4">
+        <hr class="border-0" style="height: 1px; background: linear-gradient(to right, transparent, #dee2e6, transparent);">
+    </div>
+
+    <!-- БЛОК 4: Форма (карточка в стиле "Добавить комментарий" / "Добавить тег") -->
+    <div class="card shadow-sm border border-secondary-subtle">
+        <div class="card-body p-4">
+            <form asp-controller="Tags" asp-action="EditTag" method="post">
+                @Html.AntiForgeryToken()
+
+                <input type="hidden" asp-for="Id" />
+
+                <div class="mb-3">
+                    <label asp-for="Name" class="form-label fw-bold">Название тега</label>
+                    <input asp-for="Name" class="form-control"
+                           placeholder="Введите новое название тега" required />
+                    <span asp-validation-for="Name" class="text-danger small"></span>
+                    <small class="form-text text-muted mt-1">
+                        От 2 до 50 символов. Используйте латиницу или кириллицу.
+                    </small>
+                </div>
+
+                <div class="d-grid gap-2 d-md-flex justify-content-md-start">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-save me-1">Сохранить изменения</i>
+                    </button>
+                    <a asp-controller="Tags" asp-action="AllTags" class="btn btn-outline-secondary">
+                        Отмена
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- БЛОК 5: Ссылка на список (внизу, просто надпись как на странице статьи) -->
+    <div class="mt-4">
+        <a asp-controller="Tags" asp-action="Index"
+           class="text-decoration-none text-primary fw-medium"
+           style="font-size: 0.9rem;">
+            Перейти к списку всех тегов
+        </a>
+    </div>
+</div>

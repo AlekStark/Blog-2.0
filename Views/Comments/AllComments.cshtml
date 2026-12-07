@@ -1,0 +1,119 @@
+﻿@using System.Security.Claims
+@model List<Blog.ViewModels.Comments.CommentListViewModel>
+
+@{
+    ViewData["Title"] = "Все комментарии";
+
+    // Права текущего пользователя — вычисляем один раз в начале
+    var currentUserIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+    bool isAuthenticated = !string.IsNullOrEmpty(currentUserIdStr);
+    bool canDeleteAnywhere = User.IsInRole("Администратор") || User.IsInRole("Модератор");
+    bool currentUserIdParsed = int.TryParse(currentUserIdStr, out int currentUserId);
+}
+
+<div class="container mt-4">
+    <!-- Ссылка возврата — в самом верху (как на статье и тегах) -->
+    <div class="mb-2">
+        <a asp-controller="Home" asp-action="Index" class="article-back-link d-inline-block">
+            ← На главную
+        </a>
+    </div>
+
+    <!-- Хедер -->
+    <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
+        <h2 class="mb-0">
+            <i class="bi bi-chat-left-text me-2">Все комментарии</i>
+        </h2>
+    </div>
+
+    <!-- Сообщения об успехе/ошибке -->
+    @if (!string.IsNullOrEmpty(TempData["SuccessMessage"]?.ToString()))
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @TempData["SuccessMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+        </div>
+    }
+    @if (!string.IsNullOrEmpty(TempData["ErrorMessage"]?.ToString()))
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            @TempData["ErrorMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+        </div>
+    }
+
+    <!-- Проверка пустоты -->
+    @if (!Model.Any())
+    {
+        <div class="alert alert-info text-center py-4 rounded-lg">
+            <i class="bi bi-chat-left-dots fs-1 mb-3 text-muted">
+            <h5>Комментариев пока нет</h5>
+                <p class="mb-0">Будьте первым — оставьте комментарий к любой статье!</p>
+            </i>
+        </div>
+    }
+    else
+    {
+        <!-- Счётчик -->
+        <p class="text-muted small mb-3">
+            <i class="bi bi-collection me-1">Всего комментариев: @Model.Count</i>
+        </p>
+
+        <!-- Список комментариев -->
+        <div class="row row-cols-1 g-3">
+            @foreach (var comment in Model)
+            {
+                // Права на удаление конкретного комментария
+                bool isOwner = currentUserIdParsed && comment.UserId == currentUserId;
+                bool canDeleteThis = isOwner || canDeleteAnywhere;
+
+                <div class="col">
+                    <div class="card h-100 shadow-sm border border-secondary-subtle">
+                        <div class="card-body p-3">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <h6 class="mb-0 fw-medium">
+                                    <i class="bi bi-person me-1 text-muted">
+                                        @(comment.Username ?? "Аноним")
+                                    </i>
+                                </h6>
+                                <small class="text-muted small">
+                                    @comment.CreatedAt.ToString("dd.MM.yyyy HH:mm")
+                                </small>
+                            </div>
+
+                            <p class="card-text mb-2">@comment.Content</p>
+
+                            <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top">
+                                <a asp-controller="Articles" asp-action="Details"
+                                   asp-route-id="@comment.ArticleId"
+                                   class="btn btn-sm btn-outline-primary">
+                                    <i class="bi bi-arrow-right me-1">К статье</i>
+                                </a>
+
+                                <div class="d-flex align-items-center gap-2">
+                                    <small class="text-muted small">
+                                        Статья: @(comment.ArticleTitle ?? "—")
+                                    </small>
+
+                                    <!-- Кнопка удаления (встроенная, форма POST) -->
+                                    @if (canDeleteThis)
+                                    {
+                                        <form asp-controller="Comments" asp-action="DeleteCommentWeb"
+                                              asp-route-id="@comment.Id" method="post" class="d-inline"
+                                              onsubmit="return confirm('Удалить комментарий?')">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-sm btn-outline-danger"
+                                                    title="Удалить комментарий">
+                                                <i class="bi bi-trash me-1">Удалить</i>
+                                            </button>
+                                        </form>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>

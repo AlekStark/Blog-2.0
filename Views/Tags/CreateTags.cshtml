@@ -4,6 +4,13 @@
     ViewData["Title"] = "Добавление тега";
 }
 
+<!-- Ссылка возврата-->
+<div class="container mt-4 mb-2">
+    <a asp-controller="Tags" asp-action="Index"
+       class="article-back-link d-inline-block">
+        ← Вернуться к списку тегов
+    </a>
+</div>
 <div class="container mt-4">
     <!-- Заголовок -->
     <h1>Добавление тега</h1>
@@ -31,12 +38,12 @@
     </form>
 
     <!-- Ссылка на список тегов -->
-    <div class="mt-3">
+@*     <div class="mt-3">
         <a asp-controller="Tags" asp-action="Index"
            class="text-decoration-none text-primary">
             Перейти к списку всех тегов
         </a>
-    </div>
+    </div> *@
 </div>
 
 @section Scripts {

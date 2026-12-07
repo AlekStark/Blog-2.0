@@ -20,90 +20,34 @@ public class CommentsController : Controller
     }
 
     #region — Создание комментария (WEB)
-
-    [Authorize(Policy = "UserOrModerator")]
+    [Authorize]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateComment(CommentCreateViewModel model)
     {
-        // Если данные невалидны — возвращаем ту же страницу с ошибками
         if (!ModelState.IsValid)
-        {
-            // Загружаем статью для отображения формы с контекстом
-            var articleForView = await _context.Articles
-                .Include(a => a.Author)
-                .FirstOrDefaultAsync(a => a.Id == model.ArticleId);
+            return View(model);
 
-            if (articleForView != null)
-                ViewBag.ArticleTitle = articleForView.Title;
-
-            return View(model); // ← Возвращаем View с ошибками валидации
-        }
-
-        // Получаем id текущего пользователя ДО обращения к БД
-        var currentUserIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrEmpty(currentUserIdStr))
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userIdStr) || !int.TryParse(userIdStr, out int userId))
             return Unauthorized();
 
-        // Преобразуем строку в int
-        if (!int.TryParse(currentUserIdStr, out int currentUserId))
-        {
-            ModelState.AddModelError("", "Неверный формат идентификатора пользователя");
-            return View(model);
-        }
+        if (!await _context.Articles.AnyAsync(a => a.Id == model.ArticleId))
+            return NotFound();
 
-        // Проверяем существование статьи
-        var article = await _context.Articles.FindAsync(model.ArticleId);
-        if (article == null)
-        {
-            ModelState.AddModelError("ArticleId", "Статья не найдена");
-            return View(model);
-        }
-
-        // Определяем автора комментария
-        int finalAuthorId;
-        bool isAdminOrModerator = User.IsInRole("Администратор") || User.IsInRole("Модератор");
-
-        if (model.UserId.HasValue)
-        {
-            // Пользователь пытается создать комментарий от имени другого
-            if (!isAdminOrModerator)
-                return Forbid(); // Обычный пользователь не может комментировать за другого!
-
-            // Проверяем существование указанного автора
-            var user = await _context.Users.FindAsync(model.UserId.Value);
-            if (user == null)
-            {
-                ModelState.AddModelError("UserId", "Автор не найден");
-                return View(model);
-            }
-            finalAuthorId = user.Id;
-        }
-        else
-        {
-            // Используем текущего пользователя как автора
-            finalAuthorId = currentUserId; // Уже int — не нужно Parse!
-        }
-
-        // Создаём комментарий
-        var comment = new Comment
+        _context.Comments.Add(new Comment
         {
             Content = model.Content.Trim(),
             ArticleId = model.ArticleId,
-            UserId = finalAuthorId,
+            UserId = userId,
             CreatedAt = DateTime.UtcNow
-        };
+        });
 
-        _context.Comments.Add(comment);
         await _context.SaveChangesAsync();
 
-        // Веб-сообщение об успехе через TempData
-        TempData["SuccessMessage"] = "Комментарий успешно добавлен!";
-
-        // Редирект на страницу статьи (а не JSON Ok!)
+        TempData["SuccessMessage"] = "Комментарий добавлен!";
         return RedirectToAction("Details", "Articles", new { id = model.ArticleId });
     }
-
     #endregion
 
     #region — Редактирование комментария (WEB)
@@ -271,28 +215,29 @@ public class CommentsController : Controller
 
     #endregion
 
-    #region - Все комментарии
+    #region — Все комментарии (WEB)
     [AllowAnonymous]
     [HttpGet]
-    public async Task<IActionResult> GetAllComment()
+    public async Task<IActionResult> AllComments()
     {
         var comments = await _context.Comments
             .Include(c => c.Article)
-            .Include(c => c.User)
-            .Select(c => new
+            .Include(c => c.User)            // ← User, не Users
+            .OrderByDescending(c => c.CreatedAt)
+            .Select(c => new CommentListViewModel
             {
-                c.Id,
-                c.Content,
-                c.ArticleId,
-                c.UserId,
-                c.CreatedAt,
-                c.UpdatedAt,
-                Article = c.Article != null ? new { c.Article.Id, c.Article.Title } : null,
-                User = c.User != null ? new { c.User.Id, c.User.Username } : null
+                Id = c.Id,
+                Content = c.Content,
+                ArticleId = c.ArticleId,
+                UserId = (int)c.UserId,           // ← int
+                CreatedAt = c.CreatedAt,
+                UpdatedAt = c.UpdatedAt,     // ← DateTime (не ?)
+                ArticleTitle = c.Article != null ? c.Article.Title : null,
+                Username = c.User != null ? c.User.Username : null  // ← проверь регистр!
             })
             .ToListAsync();
 
-        return Ok(comments);
+        return View(comments);
     }
 
     #endregion
@@ -325,5 +270,65 @@ public class CommentsController : Controller
         return Ok(comment);
     }
     #endregion
+    #region — Удаление комментария (WEB)
 
+    /// <summary>
+    /// POST: /Comments/DeleteComment/{id} — удаление комментария (веб)
+    /// Автор комментария, админ или модератор могут удалить.
+    /// </summary>
+    [Authorize]
+    [HttpPost("DeleteComment/{id}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteCommentWeb(int id)
+    {
+        // 1. Id текущего пользователя ДО загрузки комментария
+        var currentUserIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(currentUserIdStr))
+            return Unauthorized();
+
+        // Преобразуем в int (модель Comment.UserId — int, не string!)
+        if (!int.TryParse(currentUserIdStr, out int currentUserId))
+        {
+            TempData["ErrorMessage"] = "Неверный формат идентификатора пользователя";
+            return RedirectToAction("Index", "Home");
+        }
+
+        // 2. Роль проверяем ДО загрузки (не тратим запрос зря)
+        bool isAdminOrModerator = User.IsInRole("Администратор") || User.IsInRole("Модератор");
+
+        // 3. Загружаем комментарий с проверкой прав в одном запросе
+        var commentData = await _context.Comments
+            .Where(c => c.Id == id)
+            .Select(c => new
+            {
+                Comment = c,
+                // Сравниваем int с int (оба int — без ToString!)
+                IsOwner = c.UserId == currentUserId,
+                IsAdminOrModerator = isAdminOrModerator // уже вычислено выше
+            })
+            .FirstOrDefaultAsync();
+
+        if (commentData == null)
+        {
+            TempData["ErrorMessage"] = "Комментарий не найден";
+            return RedirectToAction("Index", "Home");
+        }
+
+        // 4. Проверка прав ДО удаления
+        if (!commentData.IsAdminOrModerator && !commentData.IsOwner)
+        {
+            TempData["ErrorMessage"] = "У вас нет прав для удаления этого комментария";
+            return RedirectToAction("Details", "Articles", new { id = commentData.Comment.ArticleId });
+        }
+
+        // 5. Удаляем
+        _context.Comments.Remove(commentData.Comment);
+        await _context.SaveChangesAsync();
+
+        // 6. Сообщение + редирект на статью (НЕ JSON Ok!)
+        TempData["SuccessMessage"] = "Комментарий успешно удалён!";
+        return RedirectToAction("Details", "Articles", new { id = commentData.Comment.ArticleId });
+    }
+
+    #endregion
 }

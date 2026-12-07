@@ -1,0 +1,75 @@
+﻿@model Blog.ViewModels.Roles.RoleCreateViewModel
+
+@{
+    ViewData["Title"] = "Добавление роли";
+}
+
+<div class="container mt-4">
+    <!-- Ссылка возврата — вверху (единый стиль) -->
+    <div class="mb-2">
+        <a asp-controller="Roles" asp-action="AllRoles" class="article-back-link d-inline-block">
+            ← К списку ролей
+        </a>
+    </div>
+
+    <!-- Хедер -->
+    <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
+        <h1 class="mb-0">Добавление роли</h1>
+    </div>
+
+    <!-- Тонкая полоска-разделитель -->
+    <div class="my-4">
+        <hr class="border-0" style="height: 1px; background: linear-gradient(to right, transparent, #dee2e6, transparent);">
+    </div>
+
+    <!-- Сообщения -->
+    @if (!string.IsNullOrEmpty(TempData["SuccessMessage"]?.ToString()))
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @TempData["SuccessMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+        </div>
+    }
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <div asp-validation-summary="All" class="mb-0"></div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+        </div>
+    }
+
+    <!-- Карточка формы (тот же стиль что «Добавить тег» / «Добавить комментарий») -->
+    <div class="card shadow-sm border border-secondary-subtle">
+        <div class="card-body p-4">
+            <form asp-controller="Roles" asp-action="CreateRole" method="post">
+                @Html.AntiForgeryToken()
+
+                <!-- Название роли — asp-for (не name="roleName"!) -->
+                <div class="mb-3">
+                    <label asp-for="Name" class="form-label fw-bold">Название роли</label>
+                    <input asp-for="Name" class="form-control"
+                           placeholder="Например: Редактор" />
+                    <span asp-validation-for="Name" class="text-danger small"></span>
+                    <small class="form-text text-muted mt-1">
+                        От 2 до 50 символов.
+                    </small>
+                </div>
+
+                <!-- Описание — asp-for (не name="description"!) -->
+                <div class="mb-3">
+                    <label asp-for="Description" class="form-label fw-bold">Описание роли (необязательно)</label>
+                    <textarea asp-for="Description" class="form-control" rows="3"
+                              placeholder="Кратко: для чего эта роль" maxlength="300"></textarea>
+                    <span asp-validation-for="Description" class="text-danger small"></span>
+                    <small class="form-text text-muted mt-1">
+                        До 300 символов. Показывается в списке ролей.
+                    </small>
+                </div>
+
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-plus-circle me-1">Добавить роль</i>
+                </button>
+            </form>
+        </div>
+    </div>
+</div>

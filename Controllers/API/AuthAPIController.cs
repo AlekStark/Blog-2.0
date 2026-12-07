@@ -9,6 +9,8 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 
+namespace Blog.Controllers.API;
+
 [ApiController]
 [Route("api/[controller]")]
 public class AuthAPIController : ControllerBase // ← Исправлено имя класса

@@ -33,12 +33,12 @@
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" asp-controller="Comments" asp-action="Index">
+                        <a class="nav-link" asp-controller="Comments" asp-action="AllComments">
                             <i class="bi bi-chat-left-text me-1">Комментарии</i>
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" asp-controller="Tags" asp-action="Index">
+                        <a class="nav-link" asp-controller="Tags" asp-action="AllTags">
                             <i class="bi bi-tags me-1">Теги</i>
                         </a>
                     </li>
@@ -47,8 +47,13 @@
                     @if (isAdmin)
                     {
                         <li class="nav-item">
-                            <a class="nav-link" asp-controller="User" asp-action="GetAllUsers">
+                            <a class="nav-link" asp-controller="User" asp-action="AllUsers">
                                 <i class="bi bi-people me-1">Пользователи</i>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" asp-controller="Roles" asp-action="AllRoles">
+                                <i class="bi bi-people me-1">Роли</i>
                             </a>
                         </li>
                     }
@@ -62,14 +67,14 @@
                             <a class="nav-link dropdown-toggle d-flex align-items-center"
                                href="#" id="userMenu" data-bs-toggle="dropdown"
                                aria-expanded="false">
-                                <i class="bi bi-person-circle me-2"></i>
-                                @(Context.User?.Identity?.Name ?? "Профиль")
+                                <i class="bi bi-person-circle me-2"> @(Context.User?.Identity?.Name ?? "Профиль")</i>
+                               
                             </a>
                             <ul class="dropdown-menu dropdown-menu-end shadow-lg"
                                 aria-labelledby="userMenu">
                                 <li>
                                     <a class="dropdown-item" asp-controller="User" asp-action="Profile">
-                                        <i class="bi bi-person me-2"></i>Мой профиль
+                                        <i class="bi bi-person me-2">Мой профиль</i>
                                     </a>
                                 </li>
 
@@ -78,7 +83,7 @@
                                     <li><hr class="dropdown-divider"></li>
                                     <li>
                                         <a class="dropdown-item" asp-controller="User" asp-action="GetAllUsers">
-                                            <i class="bi bi-shield-lock me-2"><Управление пользователями /i>
+                                            <i class="bi bi-shield-lock me-2">Управление пользователями</i>
                                         </a>
                                     </li>
                                 }
@@ -88,7 +93,7 @@
                                     <form asp-controller="Auth" asp-action="Logout" method="post"
                                           class="dropdown-item p-0">
                                         <button type="submit" class="btn btn-link text-danger w-100 text-start">
-                                            <i class="bi bi-box-arrow-right me-2"></i>Выйти
+                                                <i class="bi bi-box-arrow-right me-2">Выйти</i>
                                         </button>
                                     </form>
                                 </li>

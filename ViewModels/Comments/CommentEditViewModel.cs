@@ -12,6 +12,5 @@ public class CommentEditViewModel
     [Required]
     public int ArticleId { get; set; }
 
-    // UserId делаем nullable, чтобы можно было снимать автора или назначать нового
     public int? UserId { get; set; }
 }

@@ -1,0 +1,53 @@
+﻿@{
+    ViewData["Title"] = "Доступ запрещён";
+}
+
+<div class="container mt-4">
+    <!-- Ссылка возврата — вверху (единый стиль) -->
+    <div class="mb-2">
+        <a asp-controller="Home" asp-action="Index" class="article-back-link d-inline-block">
+            ← На главную
+        </a>
+    </div>
+
+    <!-- Хедер -->
+    <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
+        <h1 class="mb-0">
+            <i class="bi bi-shield-lock me-2 text-danger">Доступ запрещён</i>
+        </h1>
+    </div>
+
+    <!-- Тонкая полоска -->
+    <div class="my-4">
+        <hr class="border-0" style="height: 1px; background: linear-gradient(to right, transparent, #dee2e6, transparent);">
+    </div>
+
+    <!-- Карточка (стиль как у комментариев) -->
+    <div class="card shadow-sm border border-secondary-subtle">
+        <div class="card-body p-5 text-center">
+            <i class="bi bi-x-circle fs-1 text-danger mb-3">
+            <h3 class="mb-3">У вас нет прав для просмотра этой страницы</h3>
+            <p class="text-muted mb-4">
+                Эта страница доступна только пользователям с определёнными правами
+                (например, администратору или модератору). Войдите под подходящей учётной записью.
+                </p>
+            </i>
+
+            <div class="d-flex justify-content-center gap-2">
+                <a asp-controller="Home" asp-action="Index" class="btn btn-primary">
+                    <i class="bi bi-house-door me-1">На главную</i>
+                </a>
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <span class="btn btn-outline-secondary disabled">Текущая роль не подходит</span>
+                }
+                else
+                {
+                    <a asp-controller="Auth" asp-action="Login" class="btn btn-outline-secondary">
+                        <i class="bi bi-box-arrow-in-right me-1">Войти</i>
+                    </a>
+                }
+            </div>
+        </div>
+    </div>
+</div>

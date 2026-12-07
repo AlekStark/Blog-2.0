@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 
 namespace Blog.Controllers.WEB;
 
-[Route("[controller]/[action]")] // Маршруты: /User/Register, /User/Edit/{id}, /User/Delete/{id} и т.д.
+[Route("[controller]/[action]")]
 public class UserController : Controller
 {
     private readonly BlogContext _context;
@@ -24,7 +24,6 @@ public class UserController : Controller
 
     #region Регистрация пользователя
 
-    // GET: /User/Register - форма регистрации
     [AllowAnonymous]
     [HttpGet]
     public IActionResult Register()
@@ -32,7 +31,6 @@ public class UserController : Controller
         return View();
     }
 
-    // POST: /User/Register - обработка регистрации
     [AllowAnonymous]
     [HttpPost]
     public async Task<IActionResult> Register(EditUserViewModel model)
@@ -40,7 +38,6 @@ public class UserController : Controller
         if (!ModelState.IsValid)
             return View(model);
 
-        // Проверка уникальности логина и email
         if (await _context.Users.AnyAsync(u => u.Username == model.Username))
         {
             ModelState.AddModelError("Username", "Пользователь с таким логином уже существует");
@@ -53,7 +50,6 @@ public class UserController : Controller
             return View(model);
         }
 
-        // Хешируем пароль
         var (salt, passwordHash) = PasswordHasher.HashPassword(model.Password);
 
         var user = new User
@@ -65,31 +61,38 @@ public class UserController : Controller
             UserRoles = new List<UserRole>()
         };
 
-        // Присваиваем роль "Пользователь" по умолчанию
         var defaultRole = await _context.Roles.FirstOrDefaultAsync(r => r.Name == "Пользователь");
         if (defaultRole != null)
         {
-            user.UserRoles.Add(new UserRole { Role = defaultRole });
+            user.UserRoles.Add(new UserRole { RoleId = defaultRole.Id }); // ← RoleId, не Role
         }
 
         _context.Users.Add(user);
         await _context.SaveChangesAsync();
 
         TempData["SuccessMessage"] = "Регистрация успешна! Теперь вы можете войти.";
-        return RedirectToAction("Login", "Auth"); // Перенаправляем на страницу входа
+        return RedirectToAction("Login", "Auth");
     }
 
     #endregion
 
     #region Редактирование профиля пользователя
 
-    // GET: /User/Edit/{id} - форма редактирования
     [Authorize]
     [HttpGet("{id}")]
     public async Task<IActionResult> EditUser(int id)
     {
-        // Проверка прав доступа
-        var currentUserId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier));
+        // БЕЗОПАСНОЕ получение ID — без int.Parse на null
+        var currentUserIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(currentUserIdStr))
+            return Unauthorized();
+
+        if (!int.TryParse(currentUserIdStr, out int currentUserId))
+        {
+            TempData["ErrorMessage"] = "Неверный формат идентификатора пользователя";
+            return RedirectToAction("Index", "Home");
+        }
+
         bool isAdmin = User.IsInRole("Администратор");
         bool isOwner = currentUserId == id;
 
@@ -101,7 +104,7 @@ public class UserController : Controller
                 .ThenInclude(ur => ur.Role)
             .FirstOrDefaultAsync(u => u.Id == id);
 
-        if (user == null)
+        if (user == null) // ← ПРОВЕРКА ДО обращения к свойствам
             return NotFound();
 
         var viewModel = new EditUserViewModel
@@ -114,46 +117,56 @@ public class UserController : Controller
         return View(viewModel);
     }
 
-    // POST: /User/Edit/{id} - сохранение изменений
     [Authorize]
     [HttpPost("{id}")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> EditUser(int id, EditUserViewModel model)
     {
+        // Защита от model == null
+        if (model == null)
+            return BadRequest("Данные не получены");
+
         if (id != model.Id)
             return BadRequest("ID пользователя в URL и теле запроса не совпадают");
 
         if (!ModelState.IsValid)
             return View(model);
 
-        // Проверка прав доступа
-        var currentUserId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier));
+        // Безопасное получение ID
+        var currentUserIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(currentUserIdStr))
+            return Unauthorized();
+
+        if (!int.TryParse(currentUserIdStr, out int currentUserId))
+        {
+            ModelState.AddModelError("", "Неверный формат идентификатора пользователя");
+            return View(model);
+        }
+
         bool isAdmin = User.IsInRole("Администратор");
         bool isOwner = currentUserId == id;
 
         if (!isAdmin && !isOwner)
             return Forbid();
 
-        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == id);
-        if (user == null)
+        var user = await _context.Users
+            .Include(u => u.UserRoles)
+            .FirstOrDefaultAsync(u => u.Id == id);
+        if (user == null) // ← ПРОВЕРКА ДО обновления
             return NotFound();
 
-        // Проверяем уникальность логина и email (кроме себя)
-        if (await _context.Users.AnyAsync(u =>
-            u.Username == model.Username && u.Id != id))
+        if (await _context.Users.AnyAsync(u => u.Username == model.Username && u.Id != id))
         {
             ModelState.AddModelError("Username", "Пользователь с таким логином уже существует");
             return View(model);
         }
 
-        if (await _context.Users.AnyAsync(u =>
-            u.Email == model.Email && u.Id != id))
+        if (await _context.Users.AnyAsync(u => u.Email == model.Email && u.Id != id))
         {
             ModelState.AddModelError("Email", "Пользователь с таким email уже существует");
             return View(model);
         }
 
-        // Обновляем данные
         user.Username = model.Username;
         user.Email = model.Email;
 
@@ -163,14 +176,16 @@ public class UserController : Controller
             user.PasswordHash = passwordHash;
         }
 
-        // Только админ может менять роль
         if (isAdmin && !string.IsNullOrEmpty(model.Role))
         {
             var newRole = await _context.Roles.FirstOrDefaultAsync(r => r.Name == model.Role);
             if (newRole != null)
             {
+                // СТРАХОВКА ПЕРЕД .Clear():
+                user.UserRoles ??= new List<UserRole>();
+
                 user.UserRoles.Clear();
-                user.UserRoles.Add(new UserRole { Role = newRole });
+                user.UserRoles.Add(new UserRole { RoleId = newRole.Id }); // RoleId, не Role!
             }
         }
 
@@ -179,19 +194,16 @@ public class UserController : Controller
 
         TempData["SuccessMessage"] = "Профиль успешно обновлён!";
 
-        // Если пользователь редактировал свой профиль - перенаправляем на просмотр
         if (isOwner)
             return RedirectToAction("Profile", "User");
 
-        // Если админ редактировал чужой профиль - возвращаемся к списку
-        return RedirectToAction("List");
+        return RedirectToAction("GetAllUsers"); // ← Имя метода совпадает
     }
 
     #endregion
 
     #region Удаление пользователя (только Admin)
 
-    // POST: /User/Delete/{id} - удаление пользователя
     [Authorize(Roles = "Администратор")]
     [HttpPost("{id}")]
     [ValidateAntiForgeryToken]
@@ -201,19 +213,21 @@ public class UserController : Controller
         if (user == null)
             return NotFound();
 
-        // Нельзя удалить самого себя
-        var currentUserId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier));
-        if (currentUserId == id)
+        var currentUserIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!string.IsNullOrEmpty(currentUserIdStr) && int.TryParse(currentUserIdStr, out int currentUserId))
         {
-            TempData["ErrorMessage"] = "Нельзя удалить собственный аккаунт!";
-            return RedirectToAction("List");
+            if (currentUserId == id)
+            {
+                TempData["ErrorMessage"] = "Нельзя удалить собственный аккаунт!";
+                return RedirectToAction("GetAllUsers");
+            }
         }
 
         _context.Users.Remove(user);
         await _context.SaveChangesAsync();
 
         TempData["SuccessMessage"] = "Пользователь успешно удалён!";
-        return RedirectToAction("List");
+        return RedirectToAction("GetAllUsers");
     }
 
     #endregion
@@ -222,13 +236,13 @@ public class UserController : Controller
 
     [Authorize(Roles = "Администратор")]
     [HttpGet]
-    public async Task<IActionResult> GetAllUsers()
+    public async Task<IActionResult> AllUsers()
     {
         var users = await _context.Users
             .Include(u => u.UserRoles)
                 .ThenInclude(ur => ur.Role)
             .OrderBy(u => u.Username)
-            .Select(u => new UserListViewModel
+            .Select(u => new UserListViewModel // ← Строготипизированная проекция!
             {
                 Id = u.Id,
                 Username = u.Username,
@@ -239,15 +253,22 @@ public class UserController : Controller
             })
             .ToListAsync();
 
-        return View(users); // ← строгая типизация!
+        return View(users);
     }
 
-    // GET: /User/Profile - просмотр своего профиля
     [Authorize]
     [HttpGet]
     public async Task<IActionResult> Profile()
     {
-        var currentUserId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier));
+        var currentUserIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(currentUserIdStr))
+            return RedirectToAction("Login", "Auth");
+
+        if (!int.TryParse(currentUserIdStr, out int currentUserId))
+        {
+            TempData["ErrorMessage"] = "Неверный формат ID пользователя";
+            return RedirectToAction("Index", "Home");
+        }
 
         var user = await _context.Users
             .Include(u => u.UserRoles)
@@ -263,20 +284,23 @@ public class UserController : Controller
             Username = user.Username,
             Email = user.Email,
             CreatedAt = user.CreatedAt,
-            UpdatedAt = user.UpdatedAt//,
-            //Roles = user.UserRoles.Select(ur => ur.Role.Name).ToList()
+            UpdatedAt = user.UpdatedAt
         };
 
         return View(viewModel);
     }
 
-    // GET: /User/Get/{id} - получение одного пользователя по id (только Admin или сам пользователь)
     [Authorize]
     [HttpGet("{id}")]
     public async Task<IActionResult> GetUserById(int id)
     {
-        // Проверка прав доступа
-        var currentUserId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier));
+        var currentUserIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(currentUserIdStr))
+            return Unauthorized();
+
+        if (!int.TryParse(currentUserIdStr, out int currentUserId))
+            return BadRequest("Неверный формат ID");
+
         bool isAdmin = User.IsInRole("Администратор");
         bool isOwner = currentUserId == id;
 
@@ -303,5 +327,6 @@ public class UserController : Controller
 
         return Ok(user);
     }
+
+    #endregion
 }
-#endregion
