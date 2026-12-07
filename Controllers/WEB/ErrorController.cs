@@ -29,4 +29,12 @@ public class ErrorController : Controller
         ViewData["Title"] = "Страница не найдена";
         return View("NotFound");
     }
+    [AllowAnonymous]
+    [HttpGet]
+    public IActionResult InternalServerError()
+    {
+        Response.StatusCode = 500;
+        ViewData["Title"] = "Что-то пошло не так"; 
+        return View(); 
+    }
 }

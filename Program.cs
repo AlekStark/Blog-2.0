@@ -87,7 +87,7 @@ public class Program
         // Configure the HTTP request pipeline.
         if (!app.Environment.IsDevelopment())
         {
-            app.UseExceptionHandler("/Home/Error");
+            app.UseExceptionHandler("/Home/InternalServerError");
             app.UseHsts();
         }
 
@@ -118,6 +118,14 @@ public class Program
                     context.Response.ContentType = "application/json";
                     var result = JsonSerializer.Serialize(new { message = "Требуется аутентификация" });
                     await context.Response.WriteAsync(result);
+                }
+                else if (!context.Response.HasStarted && context.Response.StatusCode == StatusCodes.Status500InternalServerError)
+                {
+                    // Не зацикливаемся: если уже идёт наша страница — пропускаем
+                    if (!context.Request.Path.StartsWithSegments("/Error/InternalServerError"))
+                    {
+                        context.Response.Redirect("/Error/InternalServerError");
+                    }
                 }
             }
         });
