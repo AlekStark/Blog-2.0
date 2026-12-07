@@ -9,7 +9,7 @@
         bool isModerator = Context.User?.IsInRole("Модератор") == true;
     }
 
-    <nav class="navbar navbar-expand-lg navbar-light bg-light sticky-top shadow-sm">
+    <nav class="navbar navbar-expand-lg navbar-light theme-navbar sticky-top shadow-sm">
         <div class="container">
             <!-- Логотип -->
             <a class="navbar-brand fw-bold fs-5" asp-controller="Home" asp-action="Index">
@@ -82,7 +82,7 @@
                                 {
                                     <li><hr class="dropdown-divider"></li>
                                     <li>
-                                        <a class="dropdown-item" asp-controller="User" asp-action="GetAllUsers">
+                                        <a class="dropdown-item" asp-controller="User" asp-action="AllUsers">
                                             <i class="bi bi-shield-lock me-2">Управление пользователями</i>
                                         </a>
                                     </li>

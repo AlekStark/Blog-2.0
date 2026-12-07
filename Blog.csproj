@@ -7,6 +7,12 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Remove="ViewModels\Articles\ArticlesIndexViewModel.cs" />
+    <Compile Remove="ViewModels\Articles\TagDto.cs" />
+    <Compile Remove="ViewModels\Articles\UserDto.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="bootstrap" Version="5.3.9" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
     <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="5.12.0">

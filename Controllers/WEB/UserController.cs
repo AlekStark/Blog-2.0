@@ -21,7 +21,7 @@ public class UserController : Controller
     {
         _context = context;
     }
-
+/*
     #region Регистрация пользователя
 
     [AllowAnonymous]
@@ -75,7 +75,7 @@ public class UserController : Controller
     }
 
     #endregion
-
+*/
     #region Редактирование профиля пользователя
 
     [Authorize]

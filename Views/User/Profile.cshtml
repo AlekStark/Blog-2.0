@@ -38,27 +38,10 @@
                             <p><strong>ID:</strong> @Model.Id</p>
                             <p><strong>Автор с:</strong> @Model.CreatedAt.ToString("dd.MM.yyyy HH:mm")</p>
                         </div>
-@*                         <div class="col-md-6">
+                         <div class="col-md-6">
                             <p><strong>Обновлено:</strong> @(Model.UpdatedAt.HasValue ? Model.UpdatedAt.Value.ToString("dd.MM.yyyy HH:mm") : "—")</p>
-                        </div> *@
+                        </div> 
                     </div>
-
-@*                     <div class="mb-3">
-                        <strong>Роли:</strong>
-                        <div class="d-flex flex-wrap gap-2 mt-2">
-                            @if (Model.Roles != null && Model.Roles.Any())
-                            {
-                                foreach (var role in Model.Roles)
-                                {
-                                    <span class="badge bg-info text-dark">@role</span>
-                                }
-                            }
-                            else
-                            {
-                                <span class="badge bg-secondary text-white">Без ролей</span>
-                            }
-                        </div>
-                    </div> *@
 
                     <div class="d-grid gap-2">
                         <a asp-controller="User" asp-action="EditUser" asp-route-id="@Model.Id"

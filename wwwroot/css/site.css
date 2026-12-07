@@ -1,34 +1,51 @@
+/* ============================================
+   Персональный блог — единый файл стилей
+   (база + тема + статьи + кнопка темы)
+   Порядок блоков НЕ менять — см. комментарии.
+   ============================================ */
+
+/* ─────────────────────────────────────────────
+   1. БАЗА
+   ───────────────────────────────────────────── */
 html {
-  font-size: 14px;
+    font-size: 14px;
+    position: relative;
+    min-height: 100%;
 }
 
 @media (min-width: 768px) {
-  html {
-    font-size: 16px;
-  }
+    html {
+        font-size: 16px;
+    }
 }
 
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+/* Фокус — единый */
+.btn:focus,
+.btn:active:focus,
+.btn-link.nav-link:focus,
+.form-control:focus,
+.form-check-input:focus {
+    box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
 }
 
-html {
-  position: relative;
-  min-height: 100%;
-}
-
-/* Переменные для светлой темы */
-:root {
+/* ─────────────────────────────────────────────
+   2. ПЕРЕМЕННЫЕ ТЕМЫ (СВЕТЛАЯ — до body!)
+      body идёт ПОСЛЕ, иначе var() не определены
+   ───────────────────────────────────────────── */
+:root,
+body.light-theme {
     --bg-color: #ffffff;
     --text-color: #212529;
     --card-bg: #f8f9fa;
     --border-color: #dee2e6;
     --link-color: #0d6efd;
     --btn-bg: #0d6efd;
-    --btn-text: white;
-    --bs-primary-rgb: #f8f9fa; /* Белый вместо синего */
+    --btn-text: #ffffff;
+    --header-bg: #ffffff;
+    --header-text: #212529;
+    --footer-bg: #f8f9fa;
+    --footer-text: #6c757d;
 }
-/* Переменные для тёмной темы */
 
 body.dark-theme {
     --bg-color: #1a1a1a;
@@ -38,23 +55,108 @@ body.dark-theme {
     --link-color: #66b2ff;
     --btn-bg: #343a40;
     --btn-text: #e0e0e0;
-    --bs-primary-rgb: 45, 45, 45; /* Тёмно-серый в тёмной теме */
+    --header-bg: #1a1a1a;
+    --header-text: #e0e0e0;
+    --footer-bg: #18181d;
+    --footer-text: #adb5bd;
 }
 
-header nav {
-    background-color: var(--header-bg) !important;
-    backdrop-filter: blur(10px); /* Эффект размытия при прозрачном фоне */
+/* ─────────────────────────────────────────────
+   3. BODY / ШАПКА / КАРТОЧКИ — используют переменные (объявлены выше)
+   ───────────────────────────────────────────── */
+body {
+    margin-bottom: 60px;
+    background-color: var(--bg-color, #ffffff);
+    color: var(--text-color, #212529);
+    transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* Шапка: фон из переменной темы (bg-light убран из разметки) */
+header nav.theme-navbar,
+.theme-navbar {
+    background-color: var(--header-bg, #ffffff) !important;
+    backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
 }
 
-header .navbar-brand, header .nav-link {
-    color: var(--header-text) !important;
+/* Тёмная тема: перекрываем любые остатки .bg-light / .navbar-light */
+body.dark-theme header nav.theme-navbar,
+body.dark-theme .theme-navbar,
+body.dark-theme .navbar.bg-light {
+    background-color: var(--header-bg, #1a1a1a) !important;
+    background-image: none !important; /* убираем градиент bg-light если остался */
+    box-shadow: 0 1px 3px rgba(0,0,0,0.3) !important;
 }
 
-    header .nav-link.active {
-        color: var(--link-color) !important;
+/* Текст лого и ссылок — из переменной */
+body.dark-theme header .navbar-brand,
+body.dark-theme header .nav-link {
+    color: var(--header-text, #e0e0e0) !important;
+}
+
+    body.dark-theme header .nav-link.active {
+        color: var(--link-color, #66b2ff) !important;
     }
 
+/* Кнопка переключения темы в тёмной шапке — видна */
+body.dark-theme #theme-toggle {
+    background-color: var(--card-bg, #2d2d2d);
+    border-color: var(--border-color, #495057);
+    color: var(--header-text, #e0e0e0);
+}
+
+/* ─────────────────────────────────────────────
+   ФУТЕР — в тёмной теме не белый (bg-light убран из разметки)
+   ───────────────────────────────────────────── */
+footer.site-footer,
+.site-footer {
+    background-color: var(--footer-bg, #f8f9fa) !important;
+    color: var(--footer-text, #6c757d);
+    border-top-color: var(--border-color, transparent) !important;
+}
+
+    /* Текст копирайта */
+    footer .text-muted,
+    footer .site-footer .text-muted {
+        color: var(--footer-text, #6c757d) !important;
+    }
+
+/* Ссылки футера — из переменной, не чёрные на белом в тёмной теме */
+footer .footer-nav a,
+footer a.text-decoration-none {
+    color: var(--link-color, #0d6efd) !important;
+}
+
+    footer .footer-nav a:hover {
+        color: var(--btn-bg, #0a58ca) !important;
+    }
+
+/* Тёмная тема футера: жёсткий хардкод фона (перебивает любой случайный .bg-light) */
+body.dark-theme footer.site-footer {
+    background-color: #18181d !important; /* хардкод — гарантированно тёмный */
+    background-image: none !important;
+    color: #adb5bd;
+    border-top-color: #495057 !important;
+    box-shadow: 0 -1px 3px rgba(0,0,0,0.35) !important;
+}
+
+body.dark-theme footer .text-muted,
+body.dark-theme footer .text-muted small {
+    color: #adb5bd !important;
+}
+
+body.dark-theme footer .footer-nav a,
+body.dark-theme footer a {
+    color: #8fc4ff !important;
+}
+
+    body.dark-theme footer .footer-nav a:hover {
+        color: #b8d6fe !important;
+    }
+
+/* ─────────────────────────────────────────────
+   4. КАРТОЧКИ / КОНТЕЙНЕР / КНОПКИ — используют переменные
+   ───────────────────────────────────────────── */
 .container {
     background-color: var(--bg-color);
 }
@@ -74,41 +176,194 @@ header .navbar-brand, header .nav-link {
     border-color: var(--btn-bg) !important;
 }
 
-body {
-    margin-bottom: 60px;
-    background-color: var(--bg-color);
-    color: var(--text-color);
-    transition: all 0.3s ease;
+/* Плейсхолдеры форм (floating) */
+.form-floating > .form-control-plaintext::placeholder,
+.form-floating > .form-control::placeholder {
+    color: var(--bs-secondary-color);
+    text-align: end;
 }
 
-.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
-  color: var(--bs-secondary-color);
-  text-align: end;
+.form-floating > .form-control-plaintext:focus::placeholder,
+.form-floating > .form-control:focus::placeholder {
+    text-align: start;
 }
 
-.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
-  text-align: start;
+/* ─────────────────────────────────────────────
+   5. СТАТЬИ (светлая тема + тёмная — ОДИН раз, дублей нет)
+   ───────────────────────────────────────────── */
+
+/* Основной текст статьи */
+.article-content {
+    line-height: 1.8;
+    font-size: 1.1rem;
 }
 
-/* Цветная иконка луны/солнца */
-#theme-toggle i,
-#theme-toggle-mobile i {
-    color: #6c757d !important; /* Серый цвет иконки */
+    .article-content h1,
+    .article-content h2,
+    .article-content h3 {
+        margin-top: 1.5rem;
+        color: #1a202c; /* светлая тема — тёмный заголовок */
+    }
+
+/* Тёмная тема для контента статьи — ОДИН блок (конечный, с !important).
+   Дублей в секции 4 больше нет — убраны. */
+body.dark-theme .article-content h1,
+body.dark-theme .article-content h2,
+body.dark-theme .article-content h3,
+body.dark-theme .article-content h4,
+body.dark-theme .article-content h5,
+body.dark-theme .article-content h6 {
+    color: #f0f0f0 !important; /* тёмная тема — светлый заголовок (перебивает #1a202c) */
+}
+
+.article-content pre {
+    background: #f6f8fa;
+    padding: 1rem;
+    border-radius: 6px;
+    overflow-x: auto;
+}
+
+body.dark-theme .article-content pre {
+    background: #2a2a33; /* тёмный pre вместо белого */
+}
+
+.article-content code {
+    font-family: 'Consolas', monospace;
+    background: #f6f8fa;
+    padding: 0.2em 0.4em;
+    border-radius: 3px;
+}
+
+body.dark-theme .article-content code {
+    background: #26333f; /* тёмный inline-code */
+    color: #d5e0ea;
+}
+
+/* Ссылка возврата к списку статей — внизу страницы (прижата к левому краю) */
+.article-back-link {
+    display: inline-block;
+    margin-top: 2rem;
+    margin-bottom: 1rem;
+    padding-left: 0;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--link-color, #0d6efd); /* ← из темы: синий в светлой, #66b2ff в тёмной */
+    text-decoration: none;
+    transition: color 0.2s ease, text-decoration-color 0.2s ease;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+}
+
+    .article-back-link:hover {
+        color: #0a58ca;
+        text-decoration: underline;
+        text-decoration-color: #0a58ca;
+    }
+
+body.dark-theme .article-back-link:hover {
+    color: #8fc4ff; /* светлее при наведении в тёмной теме */
+    text-decoration-color: #8fc4ff;
+}
+
+.article-back-link:active {
+    color: #0d4a9e;
+}
+
+/* ─────────────────────────────────────────────
+   6. КНОПКА ТЕМЫ (единственная — в header, #theme-toggle)
+      Мобильной кнопки (#theme-toggle-mobile) НЕ существует — селекторов нет.
+   ───────────────────────────────────────────── */
+#theme-toggle i {
+    color: #6c757d !important;
     transition: color 0.3s ease;
 }
 
-#theme-toggle:hover i,
-#theme-toggle-mobile:hover i {
-    color: #495057 !important; /* Темнее при наведении */
+#theme-toggle:hover i {
+    color: #495057 !important;
 }
 
-/* В тёмной теме - светлая иконка */
-body.dark-theme #theme-toggle i,
-body.dark-theme #theme-toggle-mobile i {
+body.dark-theme #theme-toggle i {
     color: #adb5bd !important;
 }
 
-body.dark-theme #theme-toggle:hover i,
-body.dark-theme #theme-toggle-mobile:hover i {
-    color: white !important;
+body.dark-theme #theme-toggle:hover i {
+    color: #ffffff !important;
+}
+
+/* ============================================
+   ТЁМНАЯ ТЕМА: текст статьи (Html.Raw — вложенные теги без класса .article-content)
+   Один блок, без дублей (правила h1-h6/pre/code здесь — конечные, с !important;
+   в секции 5 их тёмные варианты удалены — остались только светлые).
+   ============================================ */
+body.dark-theme .article-content,
+body.dark-theme .article-content *,
+body.dark-theme .article-content *::before,
+body.dark-theme .article-content *::after {
+    color: #e0e0e0 !important;
+}
+
+    /* Заголовки внутри контента статьи — светлее основного (были #1a202c — невидимы) */
+    body.dark-theme .article-content h1,
+    body.dark-theme .article-content h2,
+    body.dark-theme .article-content h3,
+    body.dark-theme .article-content h4,
+    body.dark-theme .article-content h5,
+    body.dark-theme .article-content h6 {
+        color: #f0f0f0 !important;
+    }
+
+    /* Блоки кода и inline-code в тёмной теме (были белые/серые на тёмном) */
+    body.dark-theme .article-content pre {
+        background: #2a2a33 !important;
+        border-color: #495057 !important;
+    }
+
+    body.dark-theme .article-content code {
+        background: #26333f !important;
+        color: #d5e0ea !important;
+    }
+
+    /* Ссылки внутри текста статьи — видны в тёмной (не тёмно-синие на тёмном) */
+    body.dark-theme .article-content a {
+        color: #8fc4ff !important;
+    }
+
+        body.dark-theme .article-content a:hover {
+            color: #b8d6fe !important;
+        }
+
+    /* Списки/цитаты/обычные абзацы — гарантия что не осталось тёмного текста */
+    body.dark-theme .article-content p,
+    body.dark-theme .article-content li,
+    body.dark-theme .article-content blockquote,
+    body.dark-theme .article-content td,
+    body.dark-theme .article-content th {
+        color: #e0e0e0 !important;
+    }
+/* ============================================
+   ТЁМНАЯ ТЕМА: outline-кнопки (единый блок —
+   используется на Tags/Index, Comments/AllComments,
+   Details и др. Один раз здесь, в представлениях
+   @section Styles НЕТ).
+   ============================================ */
+body.dark-theme .btn-outline-primary,
+body.dark-theme .btn-outline-secondary,
+body.dark-theme .btn-outline-danger,
+body.dark-theme .tag-action-btn {
+    border-color: var(--border-color, #495057) !important;
+    color: var(--text-color, #e0e0e0) !important;
+}
+
+    body.dark-theme .btn-outline-primary:hover,
+    body.dark-theme .btn-outline-secondary:hover,
+    body.dark-theme .btn-outline-danger:hover,
+    body.dark-theme .tag-action-btn:hover {
+        background-color: var(--btn-bg, #343a40) !important;
+        color: var(--btn-text, #e0e0e0) !important;
+    }
+
+/* Карточки тегов/комментариев — тонкая рамка и фон из темы (страховка инлайну, не дубль инлайну) */
+body.dark-theme .card.border-secondary-subtle {
+    border-color: var(--border-color, #495057) !important;
+    background-color: var(--card-bg, #2d2d2d) !important;
 }

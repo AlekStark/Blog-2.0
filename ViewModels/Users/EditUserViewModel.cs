@@ -24,7 +24,7 @@ namespace Blog.ViewModels.Users;
         [Display(Name = "Роль (опционально)")]
         public string? Role { get; set; }
         public DateTime CreatedAt { get; set; }
-        public DateTime UpdatedAt { get; set; }
+        public DateTime? UpdatedAt { get; set; }
         //public List<string> Roles { get; set; }
     }
 

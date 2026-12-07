@@ -6,7 +6,7 @@
 
 <!-- Ссылка возврата-->
 <div class="container mt-4 mb-2">
-    <a asp-controller="Tags" asp-action="Index"
+    <a asp-controller="Tags" asp-action="AllTags"
        class="article-back-link d-inline-block">
         ← Вернуться к списку тегов
     </a>
@@ -37,15 +37,5 @@
         </button>
     </form>
 
-    <!-- Ссылка на список тегов -->
-@*     <div class="mt-3">
-        <a asp-controller="Tags" asp-action="Index"
-           class="text-decoration-none text-primary">
-            Перейти к списку всех тегов
-        </a>
-    </div> *@
-</div>
 
-@section Scripts {
-    <partial name="_ValidationScriptsPartial" />
-}
+</div>
