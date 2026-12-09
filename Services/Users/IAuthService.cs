@@ -1,0 +1,14 @@
+﻿using Blog.Models;
+using Blog.ViewModels.Users;
+using System.Threading.Tasks;
+
+namespace Blog.Services.Users;
+
+public interface IAuthService
+{
+    // Регистрация нового пользователя
+    Task<Result> RegisterAsync(RegisterViewModel model);
+
+    // Вход пользователя (возвращает JWT-токен)
+    Task<Result<string>> LoginAsync(LoginViewModel model);
+}

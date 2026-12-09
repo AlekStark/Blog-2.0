@@ -1,5 +1,5 @@
 ﻿using Blog.Data;
-using Blog.Models;
+using Blog.Services.Roles;
 using Blog.ViewModels.Roles;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,15 +11,17 @@ namespace Blog.Controllers.WEB;
 public class RolesController : Controller
 {
     private readonly BlogContext _context;
+    private readonly IRoleService _service;
 
-    public RolesController(BlogContext context)
+    public RolesController(BlogContext context, IRoleService service)
     {
         _context = context;
+        _service = service;
     }
 
-    #region - Список ролей
+    #region — Список ролей
 
-    // GET: /Roles/Index — список всех ролей (только админ)
+    // GET: /Roles/AllRoles — список всех ролей (только админ)
     [Authorize(Roles = "Администратор")]
     [HttpGet]
     public async Task<IActionResult> AllRoles()
@@ -37,9 +39,12 @@ public class RolesController : Controller
 
         return View(roles);
     }
+
     #endregion
 
-    #region - Создать роль
+    #region — Создать роль
+
+    // GET: /Roles/CreateRole — форма создания роли
     [Authorize(Roles = "Администратор")]
     [HttpGet]
     public IActionResult CreateRole()
@@ -47,81 +52,52 @@ public class RolesController : Controller
         return View();
     }
 
+    // POST: /Roles/CreateRole — создание роли
     [Authorize(Roles = "Администратор")]
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> CreateRole(RoleCreateViewModel model) // ← ViewModel вместо строки
+    public async Task<IActionResult> CreateRole(RoleCreateViewModel model)
     {
-        // 1. Валидация — через ModelState (атрибуты [Required] работают автоматически)
         if (!ModelState.IsValid)
-            return View(model); // ← передаём model обратно в форму (сохраняет введённое)
+            return View(model);
 
-        var name = model.Name.Trim();
-
-        // 2. Проверка уникальности
-        bool exists = await _context.Roles
-            .AnyAsync(r => r.NormalizedName == name.ToUpperInvariant());
-
-        if (exists)
+        var result = await _service.CreateAsync(model);
+        if (!result.IsSuccess)
         {
-            ModelState.AddModelError("Name", $"Роль «{name}» уже существует");
+            ModelState.AddModelError("", result.Error!);
             return View(model);
         }
 
-        // 3. Создаём роль — данные из model, не из параметров
-        var role = new Role
-        {
-            Name = name,
-            NormalizedName = name.ToUpperInvariant(),
-            Description = model.Description?.Trim() // ← из ViewModel
-        };
-
-        _context.Roles.Add(role);
-        await _context.SaveChangesAsync();
-
-        TempData["SuccessMessage"] = $"Роль «{role.Name}» успешно создана!";
+        TempData["SuccessMessage"] = $"Роль «{model.Name.Trim()}» успешно создана!";
         return RedirectToAction("AllRoles");
     }
 
     #endregion
 
-    #region - Удаление роли
+    #region — Удаление роли
+
+    // POST: /Roles/DeleteRole/{id} — удаление роли
     [Authorize(Roles = "Администратор")]
     [HttpPost("{id}")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteRole(int id)
     {
-        var role = await _context.Roles.FindAsync(id);
-        if (role == null)
+        var result = await _service.DeleteAsync(id);
+        if (!result.IsSuccess)
         {
-            TempData["ErrorMessage"] = "Роль не найдена";
+            TempData["ErrorMessage"] = result.Error!;
             return RedirectToAction("AllRoles");
         }
 
-        // Нельзя удалить базовую роль "Администратор"
-        if (role.Name == "Администратор")
-        {
-            TempData["ErrorMessage"] = "Нельзя удалить базовую роль «Администратор»";
-            return RedirectToAction("AllRoles");
-        }
-
-        // Удаляем связи пользователей с этой ролью (иначе FK-нарушение)
-        var links = _context.UserRoles.Where(ur => ur.RoleId == id);
-        _context.UserRoles.RemoveRange(links);
-
-        _context.Roles.Remove(role);
-        await _context.SaveChangesAsync();
-
-        TempData["SuccessMessage"] = $"Роль «{role.Name}» удалена";
+        TempData["SuccessMessage"] = $"Роль удалена";
         return RedirectToAction("AllRoles");
     }
 
     #endregion
+
     #region — Редактирование роли (WEB)
 
-    /// <summary>
-    /// GET: /Roles/EditRole/{id} — форма редактирования роли (только Админ)
-    /// </summary>
+    // GET: /Roles/EditRole/{id} — форма редактирования роли
     [Authorize(Roles = "Администратор")]
     [HttpGet("{id}")]
     public async Task<IActionResult> EditRole(int id)
@@ -133,7 +109,7 @@ public class RolesController : Controller
             return RedirectToAction("AllRoles");
         }
 
-        // Нельзя редактировать базовую роль "Администратор" (защита от случайного сломания доступа)
+        // Нельзя редактировать базовую роль "Администратор"
         if (role.Name == "Администратор")
         {
             TempData["ErrorMessage"] = "Базовую роль «Администратор» нельзя редактировать";
@@ -142,6 +118,7 @@ public class RolesController : Controller
 
         var viewModel = new RoleCreateViewModel
         {
+            Id = role.Id,
             Name = role.Name,
             Description = role.Description
         };
@@ -149,22 +126,20 @@ public class RolesController : Controller
         return View(viewModel);
     }
 
-    /// <summary>
-    /// POST: /Roles/EditRole/{id} — сохранение изменений роли (только Админ)
-    /// </summary>
+    // POST: /Roles/EditRole/{id} — сохранение изменений роли
     [Authorize(Roles = "Администратор")]
     [HttpPost("{id}")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> EditRole(int id, RoleCreateViewModel model)
     {
-        // Статья не найдена / ID не совпадают — защита
+        // Защита от подмены ID в форме
         if (id != model.Id)
         {
             ModelState.AddModelError("", "ID роли в URL и теле запроса не совпадают");
             return View(model);
         }
 
-        // Загружаем роль ДО валидации формы (нужна для проверки существования)
+        // Загружаем роль для проверки существования и базовой защиты
         var role = await _context.Roles.FindAsync(id);
         if (role == null)
         {
@@ -183,28 +158,14 @@ public class RolesController : Controller
         if (!ModelState.IsValid)
             return View(model);
 
-        var name = model.Name.Trim();
-        var normalizedName = name.ToUpperInvariant();
-
-        // Проверка уникальности (кроме самой себя — исключаем role.Id)
-        bool duplicate = await _context.Roles
-            .AnyAsync(r => r.NormalizedName == normalizedName && r.Id != id);
-
-        if (duplicate)
+        var result = await _service.EditAsync(id, model);
+        if (!result.IsSuccess)
         {
-            ModelState.AddModelError("Name", $"Роль «{name}» уже существует");
+            ModelState.AddModelError("", result.Error!);
             return View(model);
         }
 
-        // Обновляем поля
-        role.Name = name;
-        role.NormalizedName = normalizedName;          // ← синхронизируем нормализованное имя
-        role.Description = model.Description?.Trim();
-
-        _context.Roles.Update(role);
-        await _context.SaveChangesAsync();
-
-        TempData["SuccessMessage"] = $"Роль «{role.Name}» успешно обновлена!";
+        TempData["SuccessMessage"] = $"Роль «{model.Name.Trim()}» успешно обновлена!";
         return RedirectToAction("AllRoles");
     }
 

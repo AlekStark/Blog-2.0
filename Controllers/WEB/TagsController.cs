@@ -1,11 +1,11 @@
 ﻿using Blog.Data;
-using Blog.Models;
 using Blog.ViewModels.Tags;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
-
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Blog.Services.Tags;
 
 namespace Blog.Controllers.WEB;
 
@@ -13,13 +13,15 @@ namespace Blog.Controllers.WEB;
 public class TagsController : Controller
 {
     private readonly BlogContext _context;
+    private readonly ITagService _service;
 
-    public TagsController(BlogContext context)
+    public TagsController(BlogContext context, ITagService service)
     {
         _context = context;
+        _service = service;
     }
 
-    // GET: /Tags/Create - форма создания тега
+    // GET: /Tags/Create — форма создания тега
     [Authorize]
     [HttpGet]
     public IActionResult CreateTags()
@@ -27,46 +29,37 @@ public class TagsController : Controller
         return View();
     }
 
-    // POST: /Tags/Create - создание тега
+    // POST: /Tags/Create — создание тега
     [Authorize]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateTags(TagCreateViewModel model)
     {
-        if (!ModelState.IsValid)
-            return View(model);
+        if (!ModelState.IsValid) return View(model);
 
-        // Проверка уникальности названия
-        if (await _context.Tags.AnyAsync(t => t.Name.ToLower() == model.Name.Trim().ToLower()))
+        var result = await _service.CreateAsync(model);
+        if (!result.IsSuccess)
         {
-            ModelState.AddModelError("Name", "Тег с таким названием уже существует");
+            ModelState.AddModelError("Name", result.Error!);
             return View(model);
         }
 
-        var tag = new Tag
-        {
-            Name = model.Name.Trim()
-        };
-
-        _context.Tags.Add(tag);
-        await _context.SaveChangesAsync();
-
-        TempData["SuccessMessage"] = $"Тег '{tag.Name}' успешно создан!";
-        return RedirectToAction("AllTags"); // Перенаправление на список тегов
+        TempData["SuccessMessage"] = $"Тег '{model.Name.Trim()}' успешно создан!";
+        return RedirectToAction("AllTags");
     }
 
-    // GET: /Tags - список всех тегов (глобальный список)
-    [AllowAnonymous] // Доступно всем, даже неавторизованным пользователям
+    // GET: /Tags — список всех тегов (глобальный список)
+    [AllowAnonymous]
+    [HttpGet]
     public async Task<IActionResult> AllTags()
     {
-        // Получаем ВСЕ теги из базы данных
         var allTags = await _context.Tags
-            .OrderBy(t => t.Name) // Сортируем по алфавиту
+            .OrderBy(t => t.Name)
             .Select(t => new TagViewModel
             {
                 Id = t.Id,
                 Name = t.Name,
-                ArticleCount = t.ArticleTags.Count // Считаем все статьи с этим тегом
+                ArticleCount = t.ArticleTags.Count
             })
             .ToListAsync();
 
@@ -79,8 +72,7 @@ public class TagsController : Controller
     public async Task<IActionResult> EditTag(int id)
     {
         var tag = await _context.Tags.FindAsync(id);
-        if (tag == null)
-            return NotFound();
+        if (tag is null) return NotFound();
 
         var viewModel = new TagEditViewModel
         {
@@ -97,27 +89,17 @@ public class TagsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> EditTag(int id, TagEditViewModel model)
     {
-        if (id != model.Id)
-            return BadRequest();
+        if (id != model.Id) return BadRequest();
+        if (!ModelState.IsValid) return View(model);
 
-        if (!ModelState.IsValid)
-            return View(model);
-
-        var tag = await _context.Tags.FindAsync(id);
-        if (tag == null)
-            return NotFound();
-
-        // Проверка уникальности (кроме себя)
-        if (await _context.Tags.AnyAsync(t => t.Name.ToLower() == model.Name.Trim().ToLower() && t.Id != id))
+        var result = await _service.EditAsync(id, model);
+        if (!result.IsSuccess)
         {
-            ModelState.AddModelError("Name", "Тег с таким названием уже существует");
+            ModelState.AddModelError("Name", result.Error!);
             return View(model);
         }
 
-        tag.Name = model.Name.Trim();
-        await _context.SaveChangesAsync();
-
-        TempData["SuccessMessage"] = $"Тег '{tag.Name}' успешно обновлён!";
+        TempData["SuccessMessage"] = $"Тег '{model.Name.Trim()}' успешно обновлён!";
         return RedirectToAction("AllTags");
     }
 
@@ -132,44 +114,18 @@ public class TagsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteTag(int id)
     {
-        // 1. Id текущего пользователя — ДО загрузки тега
-        var currentUserIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrEmpty(currentUserIdStr))
-            return Unauthorized();
-
-        // 2. Проверка роли — ДО загрузки тега (не тратим запрос к БД зря)
-        bool isAdmin = User.IsInRole("Администратор");
-        bool isModerator = User.IsInRole("Модератор");
-
-        if (!isAdmin && !isModerator)
-            return Forbid();
-
-        // 3. Ищем тег
-        var tag = await _context.Tags.FindAsync(id);
-        if (tag == null)
+        // Права проверяются атрибутом [Authorize], но сервис может вернуть ошибку если права не прошли
+        // (оставляем проверку прав в сервисе на случай вызова из API/сервиса напрямую)
+        var result = await _service.DeleteAsync(id);
+        if (!result.IsSuccess)
         {
-            TempData["ErrorMessage"] = "Тег не найден";
+            TempData["ErrorMessage"] = result.Error;
             return RedirectToAction("AllTags");
         }
 
-        // 4. Проверяем использование в статьях
-        var isUsed = await _context.ArticleTags.AnyAsync(at => at.TagId == id);
-
-        if (isUsed)
-        {
-            // Тег используется — удаляем связи и сам тег (админ/модератор имеет право)
-            var links = _context.ArticleTags.Where(at => at.TagId == id);
-            _context.ArticleTags.RemoveRange(links);
-        }
-
-        // 5. Удаляем тег
-        _context.Tags.Remove(tag);
-        await _context.SaveChangesAsync();
-
-        // 6. Сообщение + редирект на список (НЕ JSON Ok!)
-        TempData["SuccessMessage"] = isUsed
-            ? $"Тег '{tag.Name}' удалён (вместе со связями к статьям)!"
-            : $"Тег '{tag.Name}' успешно удалён!";
+        TempData["SuccessMessage"] = result.Value > 0
+            ? $"Тег с Id={result.Value} удалён (вместе со связями к статьям)!"
+            : $"Тег успешно удалён!";
 
         return RedirectToAction("AllTags");
     }
