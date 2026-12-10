@@ -18,4 +18,5 @@ public interface IUserService
 
     // Получение пользователя для отображения
     Task<User?> GetByIdAsync(int id);
+    Task<User?> GetCurrentUserProfileAsync(int currentUserId);
 }

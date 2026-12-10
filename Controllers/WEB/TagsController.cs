@@ -2,9 +2,7 @@
 using Blog.ViewModels.Tags;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.Security.Claims;
-using System.Threading.Tasks;
-using Microsoft.EntityFrameworkCore;
+using Blog.Repositories;
 using Blog.Services.Tags;
 
 namespace Blog.Controllers.WEB;
@@ -14,11 +12,13 @@ public class TagsController : Controller
 {
     private readonly BlogContext _context;
     private readonly ITagService _service;
+    private readonly ITagFeedRepository _tagFeed;
 
-    public TagsController(BlogContext context, ITagService service)
+    public TagsController(BlogContext context, ITagService service, ITagFeedRepository tagFeed)
     {
         _context = context;
         _service = service;
+        _tagFeed = tagFeed;
     }
 
     // GET: /Tags/Create — форма создания тега
@@ -53,16 +53,7 @@ public class TagsController : Controller
     [HttpGet]
     public async Task<IActionResult> AllTags()
     {
-        var allTags = await _context.Tags
-            .OrderBy(t => t.Name)
-            .Select(t => new TagViewModel
-            {
-                Id = t.Id,
-                Name = t.Name,
-                ArticleCount = t.ArticleTags.Count
-            })
-            .ToListAsync();
-
+        var allTags = await _tagFeed.GetAllTagsAsync();   // List<TagViewModel> из репозитория
         return View(allTags);
     }
 

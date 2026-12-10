@@ -1,4 +1,5 @@
 ﻿using Blog.Data;
+using Blog.Repositories;
 using Blog.Services.Users;
 using Blog.ViewModels.Users;
 using Microsoft.AspNetCore.Authorization;
@@ -15,11 +16,13 @@ public class UserController : Controller
 {
     private readonly BlogContext _context;
     private readonly IUserService _service;
+    private readonly IUserFeedRepository _userFeed;
 
-    public UserController(BlogContext context, IUserService service)
+    public UserController(BlogContext context, IUserService service, IUserFeedRepository userFeed)
     {
         _context = context;
         _service = service;
+        _userFeed = userFeed;
     }
 
     #region Редактирование профиля пользователя
@@ -118,21 +121,7 @@ public class UserController : Controller
     [HttpGet]
     public async Task<IActionResult> AllUsers()
     {
-        var users = await _context.Users
-            .Include(u => u.UserRoles)
-                .ThenInclude(ur => ur.Role)
-            .OrderBy(u => u.Username)
-            .Select(u => new UserListViewModel
-            {
-                Id = u.Id,
-                Username = u.Username,
-                Email = u.Email,
-                CreatedAt = u.CreatedAt,
-                UpdatedAt = u.UpdatedAt,
-                Roles = u.UserRoles.Select(ur => ur.Role.Name).ToList()
-            })
-            .ToListAsync();
-
+        var users = await _userFeed.GetAllUsersAsync();   // List<UserListViewModel>
         return View(users);
     }
 

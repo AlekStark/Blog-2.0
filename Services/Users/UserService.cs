@@ -114,4 +114,13 @@ public class UserService : IUserService
             .Include(u => u.UserRoles)
                 .ThenInclude(ur => ur.Role)
             .FirstOrDefaultAsync(u => u.Id == id);
+
+    // UserService.cs
+    public async Task<User?> GetCurrentUserProfileAsync(int currentUserId)
+    {
+        return await _db.Users
+            .Include(u => u.UserRoles)
+                .ThenInclude(ur => ur.Role)
+            .FirstOrDefaultAsync(u => u.Id == currentUserId);
+    }
 }

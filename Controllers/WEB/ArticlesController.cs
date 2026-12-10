@@ -1,4 +1,6 @@
 ﻿using Blog.Data;
+using Blog.Models;
+using Blog.Repositories;
 using Blog.Services.Articles;
 using Blog.ViewModels.Articles;
 using Microsoft.AspNetCore.Authorization;
@@ -13,24 +15,24 @@ public class ArticlesController : Controller
 {
     private readonly BlogContext _context;
     private readonly IArticleService _service;
+    private readonly IArticleFeedRepository _feedRepo;
+    private readonly ITagFeedRepository _tagFeed;
 
-    public ArticlesController(BlogContext context, IArticleService service)
+    public ArticlesController(BlogContext context, IArticleService service, IArticleFeedRepository feedRepo, ITagFeedRepository tagFeed)
     {
         _context = context;
         _service = service;
+        _feedRepo = feedRepo;
+        _tagFeed = tagFeed;
     }
 
-    #region — Все статьи (чтение списка — пока здесь, шаг 2 позже в репозиторий чтения)
+    #region — Все статьи (чтение списка)
 
     [AllowAnonymous]
     [HttpGet]
     public async Task<IActionResult> Articles()
     {
-        var articles = await _context.Articles
-            .Include(a => a.Author)
-            .Include(a => a.ArticleTags).ThenInclude(at => at.Tag)
-            .OrderByDescending(a => a.CreatedAt)
-            .ToListAsync();
+        List<Article> articles = await _feedRepo.GetAllArticlesAsync();
 
         ViewBag.CanCreate = User.Identity?.IsAuthenticated == true &&
             (User.IsInRole("Пользователь") || User.IsInRole("Модератор") || User.IsInRole("Администратор"));
@@ -43,11 +45,7 @@ public class ArticlesController : Controller
     [HttpGet]
     public async Task<IActionResult> GetAllArticles()
     {
-        var articles = await _context.Articles
-            .Include(a => a.Author)
-            .Include(a => a.ArticleTags).ThenInclude(at => at.Tag)
-            .OrderByDescending(a => a.CreatedAt)
-            .ToListAsync();
+        List<Article> articles = await _feedRepo.GetAllArticlesAsync();
 
         ViewBag.CanCreateArticle = User.Identity?.IsAuthenticated == true &&
             (User.IsInRole("Пользователь") || User.IsInRole("Модератор") || User.IsInRole("Администратор"));
@@ -65,7 +63,7 @@ public class ArticlesController : Controller
     {
         var vm = new ArticleCreateViewModel
         {
-            AvailableTags = await _context.Tags.OrderBy(t => t.Name).ToListAsync()
+            AvailableTags = await _tagFeed.GetAllTagsAsync()
         };
         return View(vm);
     }
@@ -77,7 +75,7 @@ public class ArticlesController : Controller
     {
         if (!ModelState.IsValid)
         {
-            model.AvailableTags = await _context.Tags.OrderBy(t => t.Name).ToListAsync();
+            model.AvailableTags = await _tagFeed.GetAllTagsAsync();
             return View(model);
         }
 
@@ -86,7 +84,7 @@ public class ArticlesController : Controller
         if (!int.TryParse(uidStr, out int uid))
         {
             ModelState.AddModelError("", "Неверный формат идентификатора пользователя");
-            model.AvailableTags = await _context.Tags.OrderBy(t => t.Name).ToListAsync();
+            model.AvailableTags = await _tagFeed.GetAllTagsAsync();
             return View(model);
         }
 

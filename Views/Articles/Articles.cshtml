@@ -88,7 +88,7 @@
                                 {
                                     foreach (var at in article.ArticleTags.Take(3))
                                     {
-                                        <a asp-controller="Articles" asp-action="GetAllArticles"
+                                        <a asp-controller="Articles" asp-action="Articles"
                                            asp-route-tagId="@at.TagId"
                                            class="badge text-decoration-none me-1"
                                            style="background-color: var(--btn-bg, #0d6efd); color: var(--btn-text, #ffffff);">

@@ -1,4 +1,5 @@
 ﻿using Blog.Data;
+using Blog.Repositories;
 using Blog.Services.Comments;
 using Blog.ViewModels.Comments;
 using Microsoft.AspNetCore.Authorization;
@@ -14,11 +15,13 @@ public class CommentsController : Controller
 {
     private readonly BlogContext _context;
     private readonly ICommentService _service;
+    private readonly ICommentFeedRepository _commentFeed;
 
-    public CommentsController(BlogContext context, ICommentService service)
+    public CommentsController(BlogContext context, ICommentService service, ICommentFeedRepository commentFeed)
     {
         _context = context;
         _service = service;
+        _commentFeed = commentFeed;
     }
 
     #region — Создание комментария (WEB)
@@ -164,31 +167,15 @@ public class CommentsController : Controller
     [HttpGet]
     public async Task<IActionResult> AllComments()
     {
-        var comments = await _context.Comments
-            .Include(c => c.Article)
-            .Include(c => c.User)
-            .OrderByDescending(c => c.CreatedAt)
-            .Select(c => new CommentListViewModel
-            {
-                Id = c.Id,
-                Content = c.Content,
-                ArticleId = c.ArticleId,
-                UserId = (int)c.UserId,
-                CreatedAt = c.CreatedAt,
-                UpdatedAt = c.UpdatedAt,
-                ArticleTitle = c.Article != null ? c.Article.Title : null,
-                Username = c.User != null ? c.User.Username : null
-            })
-            .ToListAsync();
-
-        return View(comments);
+        var comments = await _commentFeed.GetAllCommentsAsync();
+        return View(comments); 
     }
 
     #endregion
 
-    #region — Комментарий по Id (API)
+        #region — Комментарий по Id (API)
 
-    [AllowAnonymous]
+        [AllowAnonymous]
     [HttpGet("{id}")]
     public async Task<IActionResult> GetCommentById(int id)
     {

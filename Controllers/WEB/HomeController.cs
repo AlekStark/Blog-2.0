@@ -1,30 +1,31 @@
-using Blog.Data;
 using Blog.Models;
+using Blog.Repositories;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using System.Diagnostics;
 
 namespace Blog.Controllers.WEB;
 
+[Route("[controller]/[action]")]
 public class HomeController : Controller
 {
-    private readonly BlogContext _context;
-    public HomeController(BlogContext context)
+    private readonly IArticleFeedRepository _feedRepo;
+
+    public HomeController(IArticleFeedRepository feedRepo)
     {
-        _context = context;
+        _feedRepo = feedRepo;
     }
+
+    //[AllowAnonymous]
     [HttpGet]
+    [HttpGet("")]
+    [HttpGet("/")]
+    [HttpGet("Index")]
     public async Task<IActionResult> Index()
     {
-        var articles = await _context.Articles
-            .Include(a => a.Author)
-            .Include(a => a.ArticleTags).ThenInclude(at => at.Tag)
-            .OrderByDescending(a => a.CreatedAt)
-            .Take(6) // или .ToListAsync() без Take
-            .ToListAsync();
-
-        // ГАРАНТИРУЕМ, что никогда не вернём null!
-        return View(articles ?? new List<Article>());
+        var articles = await _feedRepo.GetAllArticlesAsync();
+        return View(articles);
+        //return View(articles ?? new List<Article>());
     }
 
     public IActionResult Privacy()
@@ -53,4 +54,5 @@ public class HomeController : Controller
         ViewData["Title"] = "Контакты";
         return View();
     }
+
 }

@@ -1,116 +1,50 @@
-﻿using Blog.Data;
-using Blog.Models;
+﻿using Blog.Services.Users;
 using Blog.ViewModels.Users;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
+using System.Threading.Tasks;
 
 namespace Blog.Controllers.WEB;
 
-[Authorize] // Только для авторизованных пользователей
+[Route("[controller]/[action]")]
 public class ProfileController : Controller
 {
-    private readonly BlogContext _context;
+    private readonly IUserService _service;
 
-    public ProfileController(BlogContext context)
+    public ProfileController(IUserService service)
     {
-        _context = context;
+        _service = service;
     }
 
-    // GET: /Profile
-    public async Task<IActionResult> Index()
-    {
-        // Получаем ID текущего пользователя из claims
-        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier);
-        if (userIdClaim == null)
-            return RedirectToAction("Login", "Auth");
-
-        int.TryParse(userIdClaim.Value, out int userId);
-
-        // Загружаем пользователя с ролями
-        var user = await _context.Users
-            .Include(u => u.UserRoles)
-                .ThenInclude(ur => ur.Role)
-            .FirstOrDefaultAsync(u => u.Id == userId);
-
-        if (user == null)
-            return NotFound();
-
-        return View(user);
-    }
-
-    // GET: /Profile/Edit - форма редактирования профиля
+    // GET: /Profile — просмотр профиля текущего пользователя
+    [Authorize]
     [HttpGet]
-    public async Task<IActionResult> EditUser()
+    public async Task<IActionResult> Profile()
     {
-        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier);
-        if (userIdClaim == null)
+        var uidStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(uidStr))
             return RedirectToAction("Login", "Auth");
 
-        int.TryParse(userIdClaim.Value, out int userId);
+        if (!int.TryParse(uidStr, out int uid))
+        {
+            TempData["ErrorMessage"] = "Неверный формат ID пользователя";
+            return RedirectToAction("Index", "Home");
+        }
 
-        var user = await _context.Users
-            .FirstOrDefaultAsync(u => u.Id == userId);
-
-        if (user == null)
+        var user = await _service.GetCurrentUserProfileAsync(uid);
+        if (user is null)
             return NotFound();
 
-        var viewModel = new ProfileEditViewModel
+        var vm = new EditUserViewModel
         {
             Id = user.Id,
             Username = user.Username,
-            Email = user.Email
+            Email = user.Email,
+            CreatedAt = user.CreatedAt,
+            UpdatedAt = user.UpdatedAt
         };
 
-        return View(viewModel);
-    }
-
-    // POST: /Profile/Edit - сохранение изменений
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> EditUser(ProfileEditViewModel model)
-    {
-        if (!ModelState.IsValid)
-            return View(model);
-
-        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier);
-        if (userIdClaim == null)
-            return RedirectToAction("Login", "Auth");
-
-        int.TryParse(userIdClaim.Value, out int currentUserId);
-
-        // Проверяем что редактируем свой профиль
-        if (currentUserId != model.Id)
-            return Forbid();
-
-        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == model.Id);
-        if (user == null)
-            return NotFound();
-
-        // Проверяем уникальность логина и email (кроме себя)
-        if (await _context.Users.AnyAsync(u =>
-            u.Username == model.Username && u.Id != model.Id))
-        {
-            ModelState.AddModelError("Username", "Пользователь с таким логином уже существует");
-            return View(model);
-        }
-
-        if (await _context.Users.AnyAsync(u =>
-            u.Email == model.Email && u.Id != model.Id))
-        {
-            ModelState.AddModelError("Email", "Пользователь с таким email уже существует");
-            return View(model);
-        }
-
-        // Обновляем данные
-        user.Username = model.Username;
-        user.Email = model.Email;
-        //user.UpdatedAt = DateTime.UtcNow;
-
-        await _context.SaveChangesAsync();
-
-        TempData["SuccessMessage"] = "Профиль успешно обновлён!";
-        return RedirectToAction("Index");
+        return View(vm);
     }
 }

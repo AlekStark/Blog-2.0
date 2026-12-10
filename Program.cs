@@ -1,4 +1,5 @@
 using Blog.Data;
+using Blog.Repositories;
 using Blog.Services.Articles;
 using Blog.Services.Comments;
 using Blog.Services.Roles;
@@ -72,6 +73,8 @@ public class Program
             options.AddPolicy("AdminOrModerator", p => p.RequireRole("Администратор", "Модератор"));
         });
 
+
+
         // ── 5. СЕРВИСЫ (все до Build()) — НЕ после ──
         builder.Services.AddScoped<IArticleService, ArticleService>();
         builder.Services.AddScoped<ITagService, TagService>();
@@ -79,6 +82,13 @@ public class Program
         builder.Services.AddScoped<IRoleService, RoleService>();
         builder.Services.AddScoped<ICommentService, CommentService>();
         builder.Services.AddScoped<IAuthService, AuthService>();
+
+        // ── 6. РЕПОЗИТОРИИ (все до Build()) — НЕ после ──
+        builder.Services.AddScoped<IArticleFeedRepository, ArticleFeedRepository>();
+        builder.Services.AddScoped<ITagFeedRepository, TagFeedRepository>();
+        builder.Services.AddScoped<IRoleFeedRepository, RoleFeedRepository>();
+        builder.Services.AddScoped<ICommentFeedRepository, CommentFeedRepository>();
+        builder.Services.AddScoped<IUserFeedRepository, UserFeedRepository>();
 
         var app = builder.Build();   // ← ПОСЛЕ всех builder.Services.* (ниже — только app.Use*/Map*)
 

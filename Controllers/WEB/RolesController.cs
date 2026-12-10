@@ -1,4 +1,5 @@
 ﻿using Blog.Data;
+using Blog.Repositories;
 using Blog.Services.Roles;
 using Blog.ViewModels.Roles;
 using Microsoft.AspNetCore.Authorization;
@@ -12,11 +13,13 @@ public class RolesController : Controller
 {
     private readonly BlogContext _context;
     private readonly IRoleService _service;
+    private readonly IRoleFeedRepository _roleFeed;
 
-    public RolesController(BlogContext context, IRoleService service)
+    public RolesController(BlogContext context, IRoleService service, IRoleFeedRepository roleFeed)
     {
         _context = context;
         _service = service;
+        _roleFeed = roleFeed;
     }
 
     #region — Список ролей
@@ -26,17 +29,7 @@ public class RolesController : Controller
     [HttpGet]
     public async Task<IActionResult> AllRoles()
     {
-        var roles = await _context.Roles
-            .OrderBy(r => r.Name)
-            .Select(r => new RoleListViewModel
-            {
-                Id = r.Id,
-                Name = r.Name,
-                Description = r.Description,
-                UserCount = r.UserRoles.Count
-            })
-            .ToListAsync();
-
+        var roles = await _roleFeed.GetAllRolesAsync();   // List<RoleListViewModel>
         return View(roles);
     }
 
