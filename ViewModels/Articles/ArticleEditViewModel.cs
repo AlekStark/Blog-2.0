@@ -9,11 +9,11 @@ public class ArticleEditViewModel
     public int Id { get; set; }
 
     [Required(ErrorMessage = "Заголовок обязателен")]
-    [StringLength(200, MinimumLength = 3)]
+    //[StringLength(200, MinimumLength = 3)]
     public string Title { get; set; } = "";
 
     [Required(ErrorMessage = "Текст статьи обязателен")]
-    [MinLength(50)]
+    //[MinLength(5)]
     public string Content { get; set; } = "";
 
     // === ДЛЯ WEB: выбранные ID тегов из чекбоксов формы ===

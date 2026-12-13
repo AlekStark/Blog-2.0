@@ -1,22 +1,20 @@
 ﻿using Blog.Models;
+using Blog.Services.Validation;
 using Blog.ViewModels.Articles;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace Blog.Services.Articles;
 
 public interface IArticleService
 {
-    // Чтение списка — НЕ бизнес-правило; шаг 2 (репозиторий чтения), не выносим сейчас
-    Task<List<Article>> GetAllAsync();
+    Task<List<Article>> GetAllAsync();                                        // чтение (шаг 2 — репозиторий отдельно)
 
-    // Создание статьи — бизнес-правила (валидация данных, автор=текущий юзер, теги существуют, сборка связей, UTC, Save)
-    Task<Result> CreateAsync(ArticleCreateViewModel model, int currentUserId);
+    Task<Result> CreateAsync(ArticleCreateViewModel model, int currentUserId); // валидация по полям — _validator (общий IValidator<ArticleCreateViewModel>)
 
-    // Редактирование — бизнес-правила (права, Trim/UpdatedAt=UtcNow, теги RemoveRange+Add Distinct, Update+Save)
-    Task<Result> EditAsync(int id, ArticleEditViewModel model, int currentUserId, bool isAdminOrModerator);
+    Task<Result> EditAsync(int id, ArticleEditViewModel model, int currentUserId, bool isAdminOrModerator); // валидация через _editValidator (IArticleEditValidator), право — CanEditAsync
 
-    // Удаление — бизнес-правила (права, каскад связей, Save)
-    Task<Result<int>> DeleteAsync(int id, int currentUserId, bool isAdminOrModerator); // Result<int> = ArticleId для редиректа
+    Task<Result<int>> DeleteAsync(int id, int currentUserId, bool isAdminOrModerator); // полей валидировать нечего (id+права)
 
-    // Права на объект — одно место для Details/EditGET/EditPOST/Delete (4 копии в контроллере → сюда)
-    Task<bool> CanEditAsync(int articleId, int userId, bool isAdminOrModerator);
+    Task<bool> CanEditAsync(int articleId, int userId, bool isAdminOrModerator); // право — одно место (контроллер Details/Edit GET вызывают)
 }

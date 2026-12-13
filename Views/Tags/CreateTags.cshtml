@@ -21,6 +21,8 @@
     <form asp-controller="Tags" asp-action="CreateTags" method="post">
         @Html.AntiForgeryToken()
 
+        <input type="hidden" asp-for="Id" />
+
         <!-- Поле Название -->
         <div class="mb-3">
             <label asp-for="Name" class="form-label">Название</label>

@@ -7,11 +7,11 @@ namespace Blog.ViewModels.Articles;
 public class ArticleCreateViewModel
 {
     [Required(ErrorMessage = "Заголовок обязателен")]
-    [StringLength(200, MinimumLength = 3)]
+    //[StringLength(200, MinimumLength = 3)]
     public string Title { get; set; } = "";
 
     [Required(ErrorMessage = "Текст статьи обязателен")]
-    [MinLength(50)]
+    //[MinLength(5)]
     public string Content { get; set; } = "";
 
     // === ДЛЯ API: обязателен из тела запроса ===

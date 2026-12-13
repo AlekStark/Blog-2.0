@@ -53,7 +53,7 @@ public class TagsController : Controller
     [HttpGet]
     public async Task<IActionResult> AllTags()
     {
-        var allTags = await _tagFeed.GetAllTagsAsync();   // List<TagViewModel> из репозитория
+        List<TagViewModel> allTags = await _tagFeed.GetAllTagsForListAsync();   // ← List<TagViewModel>, как ждёт представление
         return View(allTags);
     }
 
@@ -78,7 +78,7 @@ public class TagsController : Controller
     [Authorize(Roles = "Администратор, Модератор")]
     [HttpPost("{id}")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> EditTag(int id, TagEditViewModel model)
+    public async Task<IActionResult> EditTag(int id, TagCreateViewModel model)
     {
         if (id != model.Id) return BadRequest();
         if (!ModelState.IsValid) return View(model);

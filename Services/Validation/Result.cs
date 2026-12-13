@@ -1,4 +1,4 @@
-﻿namespace Blog.Services;
+﻿namespace Blog.Services.Validation;
 
 /// <summary>
 /// Результат операции без данных (успех / бизнес-ошибка). Не исключение.

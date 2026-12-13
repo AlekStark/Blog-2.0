@@ -14,7 +14,7 @@
         {
             <a asp-controller="Articles" asp-action="CreateArticle"
                class="btn btn-primary d-flex align-items-center">
-                <i class="bi bi-plus-circle me-1"></i>Написать статью
+                <i class="bi bi-plus-circle me-1">Написать статью</i>
             </a>
         }
     </div>
@@ -32,15 +32,16 @@
     @if (!Model.Any())
     {
         <div class="alert alert-info text-center py-4 rounded-lg">
-            <i class="bi bi-journal fs-1 mb-3"></i>
+            <i class="bi bi-journal fs-1 mb-3">
             <h5>Статей пока нет</h5>
-            <p class="mb-0">Будьте первым автором — создайте первую статью!</p>
+                <p class="mb-0">Будьте первым автором — создайте первую статью!</p>
+            </i>
 
             @if (canCreate)
             {
                 <a asp-controller="Articles" asp-action="CreateArticle"
                    class="btn btn-primary mt-3">
-                    <i class="bi bi-plus-circle me-1"></i>Создать первую статью
+                    <i class="bi bi-plus-circle me-1">Создать первую статью</i>
                 </a>
             }
         </div>
@@ -72,13 +73,15 @@
                             <!-- Метаданные: ИСПРАВЛЕНО — убран text-muted с div, цвет из переменной -->
                             <div class="d-flex flex-wrap gap-2 small mt-2" style="color: var(--text-color, #212529); opacity: 0.8;">
                                 <span>
-                                    <i class="bi bi-person me-1"></i>
-                                    @(article.Author?.Username ?? "Аноним")
+                                    <i class="bi bi-person me-1">
+                                        @(article.Author?.Username ?? "Аноним")
+                                    </i>
                                 </span>
                                 <span class="mx-2">|</span>
                                 <span>
-                                    <i class="bi bi-calendar me-1"></i>
-                                    @article.CreatedAt.ToString("dd.MM.yyyy HH:mm")
+                                    <i class="bi bi-calendar me-1">
+                                        @article.CreatedAt.ToString("dd.MM.yyyy HH:mm")
+                                    </i>
                                 </span>
                             </div>
 

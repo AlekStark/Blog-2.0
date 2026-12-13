@@ -13,12 +13,13 @@ namespace Blog.Controllers.WEB;
 [Route("[controller]/[action]")]
 public class ArticlesController : Controller
 {
-    private readonly BlogContext _context;
-    private readonly IArticleService _service;
-    private readonly IArticleFeedRepository _feedRepo;
-    private readonly ITagFeedRepository _tagFeed;
+    private readonly BlogContext _context;              // только GET-чтения (Details статья+комментарии, Edit-GET форма) — шаг 2: репозиторий чтения по слову
+    private readonly IArticleService _service;          // бизнес записи: Create/Edit/Delete + CanEdit (одно место)
+    private readonly IArticleFeedRepository _feedRepo;  // чтение списка статей (шаг 2 репозиторий)
+    private readonly ITagFeedRepository _tagFeed;       // справочник тегов для форм (единый источник, шаг 2)
 
-    public ArticlesController(BlogContext context, IArticleService service, IArticleFeedRepository feedRepo, ITagFeedRepository tagFeed)
+    public ArticlesController(BlogContext context, IArticleService service,
+                              IArticleFeedRepository feedRepo, ITagFeedRepository tagFeed)
     {
         _context = context;
         _service = service;
@@ -26,7 +27,7 @@ public class ArticlesController : Controller
         _tagFeed = tagFeed;
     }
 
-    #region — Все статьи (чтение списка)
+    #region — Все статьи (чтение списка — репозиторий, не бизнес)
 
     [AllowAnonymous]
     [HttpGet]
@@ -34,13 +35,13 @@ public class ArticlesController : Controller
     {
         List<Article> articles = await _feedRepo.GetAllArticlesAsync();
 
-        ViewBag.CanCreate = User.Identity?.IsAuthenticated == true &&
+        ViewBag.CanCreateArticle = User.Identity?.IsAuthenticated == true &&
             (User.IsInRole("Пользователь") || User.IsInRole("Модератор") || User.IsInRole("Администратор"));
 
         return View(articles);
     }
 
-    // Дублирующий GET-список (старое имя) — оставляем как есть
+    // Дублирующий GET-список (старое имя) — оставляем (404 нет), тоже репозиторий, не бизнес
     [AllowAnonymous]
     [HttpGet]
     public async Task<IActionResult> GetAllArticles()
@@ -55,7 +56,7 @@ public class ArticlesController : Controller
 
     #endregion
 
-    #region — Создание статьи
+    #region — Создание статьи (бизнес — сервис; контроллер: токен→int, AvailableTags из репозитория, TempData/redirect)
 
     [Authorize]
     [HttpGet]
@@ -75,7 +76,7 @@ public class ArticlesController : Controller
     {
         if (!ModelState.IsValid)
         {
-            model.AvailableTags = await _tagFeed.GetAllTagsAsync();
+            model.AvailableTags = await _tagFeed.GetAllTagsAsync();       // единый источник
             return View(model);
         }
 
@@ -84,17 +85,16 @@ public class ArticlesController : Controller
         if (!int.TryParse(uidStr, out int uid))
         {
             ModelState.AddModelError("", "Неверный формат идентификатора пользователя");
-            model.AvailableTags = await _tagFeed.GetAllTagsAsync();
+            model.AvailableTags = await _tagFeed.GetAllTagsAsync();       // единый источник
             return View(model);
         }
 
-        bool isAdminOrMod = User.IsInRole("Администратор") || User.IsInRole("Модератор");
-
-        var result = await _service.CreateAsync(model, uid);   // бизнес-правила вынесены
+        // роль для создания НЕ вычисляем: CreateAsync роль не принимает — автор всегда текущий юзер (правило в сервисе)
+        var result = await _service.CreateAsync(model, uid);              // валидация по полям + теги существуют + Save — сервис
         if (!result.IsSuccess)
         {
-            model.AvailableTags = await _context.Tags.OrderBy(t => t.Name).ToListAsync();
-            ModelState.AddModelError("", result.Error!);
+            model.AvailableTags = await _tagFeed.GetAllTagsAsync();       // единый источник (было _context.Tags)
+            ModelState.AddModelError("", result.Error!);                  // индивидуальный текст поля из валидатора
             return View(model);
         }
 
@@ -104,7 +104,7 @@ public class ArticlesController : Controller
 
     #endregion
 
-    #region — Детальный просмотр
+    #region — Детальный просмотр (чтение + право «кнопка» — сервис, не ручной isOwner)
 
     [AllowAnonymous]
     [HttpGet("{id}")]
@@ -127,9 +127,9 @@ public class ArticlesController : Controller
         bool canEdit = false;
         if (!string.IsNullOrEmpty(uidStr) && int.TryParse(uidStr, out int uid))
         {
-            bool isAuthor = article.AuthorId == uid;
-            bool isAdmin = User.IsInRole("Администратор");
-            canEdit = isAuthor || isAdmin;
+            // ПРАВО — сервис (одно место), не ручной isAuthor/isAdmin; модератор учтён в CanEditAsync (не «только Админ» как было)
+            bool isAdminOrMod = User.IsInRole("Администратор") || User.IsInRole("Модератор");
+            canEdit = await _service.CanEditAsync(id, uid, isAdminOrMod);   // ← было: isAuthor = article.AuthorId == uid; isAdmin(role only) — дубль+расхождение
         }
 
         ViewBag.CanEdit = canEdit;
@@ -138,24 +138,24 @@ public class ArticlesController : Controller
 
     #endregion
 
-    #region — WEB редактирование статьи
+    #region — WEB редактирование статьи (бизнес — СЕРВИС, одно место; контроллер: CanEdit + вызов + AvailableTags + redirect)
 
     [Authorize]
     [HttpGet("Edit/{id}")]
     public async Task<IActionResult> EditArticleWeb(int id)
     {
-        var article = await _context.Articles
-            .Include(a => a.ArticleTags).ThenInclude(at => at.Tag)
-            .FirstOrDefaultAsync(a => a.Id == id);
-
-        if (article is null) return NotFound();
-
         var uidStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(uidStr)) return Unauthorized();
-        int.TryParse(uidStr, out int uid);
-        bool isOwner = article.AuthorId == uid;
-        bool isAdmin = User.IsInRole("Администратор") || User.IsInRole("Модератор");
-        if (!isOwner && !isAdmin) return Forbid();
+        if (!int.TryParse(uidStr, out int uid)) return Forbid();
+
+        // ПРАВО — сервис (одно место), не ручная загрузка+isOwner/isAdmin в контроллере:
+        bool isAdminOrMod = User.IsInRole("Администратор") || User.IsInRole("Модератор");
+        if (!await _service.CanEditAsync(id, uid, isAdminOrMod)) return Forbid();   // ← было: загрузка статьи для прав + 2 ручных сравнения
+
+        var article = await _context.Articles                                   // чтение ФОРМЫ (не бизнес; шаг 2 — репозиторий GetArticleForEditAsync по слову)
+            .Include(a => a.ArticleTags).ThenInclude(at => at.Tag)
+            .FirstOrDefaultAsync(a => a.Id == id);
+        if (article is null) return NotFound();
 
         var vm = new ArticleEditViewModel
         {
@@ -163,7 +163,7 @@ public class ArticlesController : Controller
             Title = article.Title,
             Content = article.Content,
             SelectedTagIds = article.ArticleTags?.Select(at => at.TagId).ToList() ?? new List<int>(),
-            AvailableTags = await _context.Tags.OrderBy(t => t.Name).ToListAsync()
+            AvailableTags = await _tagFeed.GetAllTagsAsync()                    // ← единый источник (было _context.Tags)
         };
         return View("EditArticle", vm);
     }
@@ -176,41 +176,43 @@ public class ArticlesController : Controller
         if (id != model.Id)
         {
             ModelState.AddModelError("", "ID статьи в URL и теле запроса не совпадают");
-            model.AvailableTags = await _context.Tags.OrderBy(t => t.Name).ToListAsync();
-            return View(model);
+            model.AvailableTags = await _tagFeed.GetAllTagsAsync();             // единый источник
+            return View("EditArticle", model);
         }
 
         if (!ModelState.IsValid)
         {
-            model.AvailableTags = await _context.Tags.OrderBy(t => t.Name).ToListAsync();
-            return View(model);
+            model.AvailableTags = await _tagFeed.GetAllTagsAsync();             // единый источник
+            return View("EditArticle", model);
         }
-
-        var article = await _context.Articles.Include(a => a.ArticleTags).FirstOrDefaultAsync(a => a.Id == id);
-        if (article is null) return NotFound();
 
         var uidStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(uidStr)) return Unauthorized();
-        int.TryParse(uidStr, out int uid);
-        bool isOwner = article.AuthorId == uid;
-        bool isAdmin = User.IsInRole("Администратор") || User.IsInRole("Модератор");
-        if (!isOwner && !isAdmin) return Forbid();
+        if (!int.TryParse(uidStr, out int uid))
+        {
+            ModelState.AddModelError("", "Неверный формат идентификатора пользователя");
+            model.AvailableTags = await _tagFeed.GetAllTagsAsync();
+            return View("EditArticle",model);
+        }
 
-        var result = await _service.EditAsync(id, model, uid, isAdmin);   // бизнес-правила вынесены
+        // ПРАВО + загрузка-для-сохранения + Trim/теги/Update/Save — ВСЁ в сервисе (EditAsync). Контроллер НЕ делает этого.
+        // isOwner/isAdmin вручную УБРАНЫ (дубль: сервис проверяет сам в EditAsync — одно место).
+        bool isAdminOrMod = User.IsInRole("Администратор") || User.IsInRole("Модератор");
+        var result = await _service.EditAsync(id, model, uid, isAdminOrMod);    // ← бизнес-правила: право/Trim/UtcNow/теги/Update/Save (одно место)
         if (!result.IsSuccess)
         {
-            model.AvailableTags = await _context.Tags.OrderBy(t => t.Name).ToListAsync();
+            model.AvailableTags = await _tagFeed.GetAllTagsAsync();
             ModelState.AddModelError("", result.Error!);
-            return View(model);
+            return View("EditArticle", model);
         }
 
         TempData["SuccessMessage"] = "Статья успешно обновлена!";
-        return RedirectToAction("Details", new { id = article.Id });
+        return RedirectToAction("Details", new { id = model.Id });              // id из model (article в контроллере не грузим)
     }
 
     #endregion
 
-    #region — Удаление статьи (WEB)
+    #region — Удаление статьи (WEB) — уже тонко (право+каскад+Save в сервисе; вызов+TempData+redirect)
 
     [Authorize]
     [HttpPost("Delete/{id}")]
@@ -227,7 +229,7 @@ public class ArticlesController : Controller
 
         bool isAdminOrMod = User.IsInRole("Администратор") || User.IsInRole("Модератор");
 
-        var result = await _service.DeleteAsync(id, uid, isAdminOrMod);   // бизнес-правила вынесены
+        var result = await _service.DeleteAsync(id, uid, isAdminOrMod);         // бизнес (право/каскад/Save) — сервис
         if (!result.IsSuccess)
         {
             TempData["ErrorMessage"] = result.Error;
