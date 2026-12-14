@@ -13,7 +13,6 @@ public class CommentCreateViewModel
     [Required]
     public int ArticleId { get; set; }
 
-    // Для WEB не используется — ID автора берём из токена
     [JsonIgnore]
     public int? UserId { get; set; }
 }

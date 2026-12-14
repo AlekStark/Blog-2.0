@@ -2,7 +2,6 @@
 
 namespace Blog.ViewModels.Users;
 
-// Модель для регистрации
 public class RegisterViewModel
 {
     [Required]

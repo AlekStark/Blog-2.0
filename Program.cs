@@ -23,26 +23,16 @@ public class Program
 {
     public static void Main(string[] args)
     {
-        //var nlogLogger = NLogBuilder.ConfigureNLog("NLog.config").GetCurrentClassLogger();
         var nlogLogger = NLog.LogManager.GetCurrentClassLogger();
         try
         {
-            
             var builder = WebApplication.CreateBuilder(args);
-        
-            builder.Logging.ClearProviders(); 
-        
-            builder.Host.UseNLog();
-        
-            builder.Logging.SetMinimumLevel(LogLevel.Trace);
-            // ── 1. MVC ──
+
             builder.Services.AddControllersWithViews();
 
-            // ── 2. DbContext ──
             builder.Services.AddDbContext<BlogContext>(options =>
                 options.UseSqlite("Data Source=blog.db"));
 
-            // ── 3. Аутентификация: JWT (API/токен-кука) + Cookies (веб-401/403 → страницы) ──
             builder.Services.AddAuthentication(options =>
             {
                 options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -74,14 +64,13 @@ public class Program
             })
             .AddCookie("Cookies", options =>
             {
-                options.AccessDeniedPath = "/Error/AccessDenied";   // 403 → страница, не JSON
-                options.LoginPath = "/Auth/Login";                 // 401 → вход
+                options.AccessDeniedPath = "/Error/AccessDenied";
+                options.LoginPath = "/Auth/Login";
                 options.LogoutPath = "/Auth/Logout";
                 options.ExpireTimeSpan = TimeSpan.FromDays(7);
                 options.SlidingExpiration = true;
             });
 
-            // ── 4. Авторизация (политики) ──
             builder.Services.AddAuthorization(options =>
             {
                 options.AddPolicy("AuthenticatedUser", p => p.RequireAuthenticatedUser());
@@ -90,9 +79,6 @@ public class Program
                 options.AddPolicy("AdminOrModerator", p => p.RequireRole("Администратор", "Модератор"));
             });
 
-
-
-            // ── 5. СЕРВИСЫ (все до Build()) — НЕ после ──
             builder.Services.AddScoped<IArticleService, ArticleService>();
             builder.Services.AddScoped<ITagService, TagService>();
             builder.Services.AddScoped<IUserService, UserService>();
@@ -100,15 +86,13 @@ public class Program
             builder.Services.AddScoped<ICommentService, CommentService>();
             builder.Services.AddScoped<IAuthService, AuthService>();
 
-            // ── 6. ВАЛИДАТОРЫ (все до Build()) — НЕ после ──
-            builder.Services.AddScoped<IValidator<ArticleCreateViewModel>, ArticleValidator>();      
+            builder.Services.AddScoped<IValidator<ArticleCreateViewModel>, ArticleValidator>();
             builder.Services.AddScoped<IArticleEditValidator, ArticleValidator>();
             builder.Services.AddScoped<IValidator<EditUserViewModel>, UserValidator>();
             builder.Services.AddScoped<IValidator<TagCreateViewModel>, TagValidator>();
             builder.Services.AddScoped<IValidator<TagEditViewModel>, TagEditValidator>();
             builder.Services.AddScoped<IValidator<RoleCreateViewModel>, RoleValidator>();
 
-            // ── 7. РЕПОЗИТОРИИ (все до Build()) — НЕ после ──
             builder.Services.AddScoped<IArticleFeedRepository, ArticleFeedRepository>();
             builder.Services.AddScoped<ITagFeedRepository, TagFeedRepository>();
             builder.Services.AddScoped<IRoleFeedRepository, RoleFeedRepository>();
@@ -118,21 +102,20 @@ public class Program
             builder.Services.AddSingleton<IUserActionLogger, UserActionLogger>();
             builder.Services.AddHttpContextAccessor();
 
-            var app = builder.Build();   // ← ПОСЛЕ всех builder.Services.* (ниже — только app.Use*/Map*)
+            var app = builder.Build();
 
-            // ── pipeline (после Build — только app.*) ──
+            app.UseExceptionHandler("/Error/InternalServerError");
+
             if (!app.Environment.IsDevelopment())
             {
-                app.UseExceptionHandler("/Error/InternalServerError");
                 app.UseHsts();
             }
-
             app.UseHttpsRedirection();
             app.UseStaticFiles();
 
             app.UseRouting();
 
-            app.UseAuthentication();   // порядок фиксирован: Routing → Authn → Authz → Map
+            app.UseAuthentication();
             app.UseAuthorization();
 
             app.MapStaticAssets();
@@ -146,7 +129,7 @@ public class Program
         }
         catch (Exception ex)
         {
-            nlogLogger.Fatal(ex, "Приложение не запустилось");   // стартовые ошибки — в файл
+            nlogLogger.Fatal(ex, "Приложение не запустилось");
             throw;
         }
         finally

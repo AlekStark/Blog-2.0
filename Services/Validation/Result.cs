@@ -2,7 +2,7 @@
 
 /// <summary>
 /// Результат операции без данных (успех / бизнес-ошибка). Не исключение.
-/// Свойство IsSuccess (не Ok) — имя не конфликтует с фабриками Success/Fail (урок CS1913).
+/// Свойство IsSuccess (не Ok) — имя не конфликтует с фабриками Success/Fail
 /// </summary>
 public class Result
 {
@@ -14,7 +14,7 @@ public class Result
 }
 
 /// <summary>
-/// Результат с данными. Value есть ТОЛЬКО у Result<T> (урок CS1061: у Result Value нет).
+/// Результат с данными. Value есть ТОЛЬКО у Result<T>
 /// </summary>
 public class Result<T> : Result
 {

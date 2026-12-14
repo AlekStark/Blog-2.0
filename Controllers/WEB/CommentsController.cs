@@ -31,21 +31,24 @@ public class CommentsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateComment(CommentCreateViewModel model)
     {
-        if (!ModelState.IsValid) return View(model);
+        if (!ModelState.IsValid) //return View(model);
+        return RedirectToAction("Details", "Articles", new { id = model.ArticleId });
 
         var uidStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(uidStr)) return Unauthorized();
         if (!int.TryParse(uidStr, out int uid))
         {
             ModelState.AddModelError("", "Неверный формат идентификатора пользователя");
-            return View(model);
+            //return View(model);
+            return RedirectToAction("Details", "Articles", new { id = model.ArticleId });
         }
 
         var result = await _service.CreateAsync(model, uid);
         if (!result.IsSuccess)
         {
             ModelState.AddModelError("", result.Error!);
-            return View(model);
+            //return View(model);
+            return RedirectToAction("Details", "Articles", new { id = model.ArticleId });
         }
 
         TempData["SuccessMessage"] = "Комментарий добавлен!";

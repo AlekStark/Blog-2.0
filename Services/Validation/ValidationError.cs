@@ -1,5 +1,4 @@
-﻿// Services/Validation/ValidationError.cs
-namespace Blog.Services.Validation;
+﻿namespace Blog.Services.Validation;
 
 /// <summary>Одна ошибка валидации конкретного поля.</summary>
 public class ValidationError

@@ -6,7 +6,7 @@ using System.Diagnostics;
 
 namespace Blog.Controllers.WEB;
 
-[Route("[controller]/[action]")]
+//[Route("[controller]/[action]")]
 public class HomeController : Controller
 {
     private readonly IArticleFeedRepository _feedRepo;
@@ -18,9 +18,9 @@ public class HomeController : Controller
 
     //[AllowAnonymous]
     [HttpGet]
-    [HttpGet("")]
+/*    [HttpGet("")]
     [HttpGet("/")]
-    [HttpGet("Index")]
+    [HttpGet("Index")]*/
     public async Task<IActionResult> Index()
     {
         var articles = await _feedRepo.GetAllArticlesAsync();

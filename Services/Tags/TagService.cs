@@ -1,7 +1,7 @@
 ﻿using Blog.Data;
 using Blog.Models;
-using Blog.Services.Logger;       // ← ДОБАВИТЬ (IUserActionLogger — CS0246 нет; без Microsoft.IdentityModel.Tokens → CS0104 нет)
-using Blog.Services.Validation;  // ← остаётся (IValidator<TagCreateViewModel> — валидация тегов внесена; не откатываю; не причина аудита)
+using Blog.Services.Logger;
+using Blog.Services.Validation;
 using Blog.ViewModels.Tags;
 using Microsoft.EntityFrameworkCore;
 using System.Linq;
@@ -12,23 +12,23 @@ namespace Blog.Services.Tags;
 public class TagService : ITagService
 {
     private readonly BlogContext _db;
-    private readonly IValidator<TagCreateViewModel> _validator;   // ← остаётся (валидация тегов — внесено)
-    private readonly IUserActionLogger _audit;                   // ← ДОБАВИТЬ поле (аудит)
+    private readonly IValidator<TagCreateViewModel> _validator;
+    private readonly IUserActionLogger _audit;
 
     public TagService(BlogContext db,
                       IValidator<TagCreateViewModel> validator,
-                      IUserActionLogger audit)                    // ← ДОБАВИТЬ параметр
+                      IUserActionLogger audit)
     {
         _db = db;
         _validator = validator;
-        _audit = audit;                                          // ← ДОБАВИТЬ присвоение
+        _audit = audit;
     }
 
     public async Task<Result> CreateAsync(TagCreateViewModel model)
     {
         var errors = _validator.Validate(model);
         if (errors.Count > 0)
-            return Result.Fail(errors[0].Error);                    // fail — не аудит
+            return Result.Fail(errors[0].Error);
 
         var cleanName = (model.Name ?? "").Trim();
 
@@ -38,23 +38,23 @@ public class TagService : ITagService
 
         var lowerName = cleanName.ToLowerInvariant();
         if (allTagNamesLower.Contains(lowerName))
-            return Result.Fail($"Тег «{cleanName}» уже существует");   // fail — не аудит
+            return Result.Fail($"Тег «{cleanName}» уже существует");
 
         var tag = new Tag { Name = cleanName };
         _db.Tags.Add(tag);
         await _db.SaveChangesAsync();
-        await _audit.LogAsync("СОЗДАНИЕ_ТЕГА", $"Тег «{cleanName}» (id={tag.Id})");   // ← ДОБАВИТЬ (до return)
+        await _audit.LogAsync("СОЗДАНИЕ_ТЕГА", $"Тег «{cleanName}» (id={tag.Id})");
         return Result.Success();
     }
 
     public async Task<Result> EditAsync(int id, TagCreateViewModel model)
     {
         if (id != model.Id)
-            return Result.Fail("ID тега в URL и теле запроса не совпадают");   // fail
+            return Result.Fail("ID тега в URL и теле запроса не совпадают");
 
         var errors = _validator.Validate(model);
         if (errors.Count > 0)
-            return Result.Fail(errors[0].Error);                  // fail
+            return Result.Fail(errors[0].Error);
 
         var cleanName = (model.Name ?? "").Trim();
 
@@ -65,16 +65,16 @@ public class TagService : ITagService
 
         var lowerName = cleanName.ToLowerInvariant();
         if (allTagNamesLower.Contains(lowerName))
-            return Result.Fail($"Тег «{cleanName}» уже существует");   // fail
+            return Result.Fail($"Тег «{cleanName}» уже существует");
 
         var tag = await _db.Tags.FindAsync(id);
         if (tag is null)
-            return Result.Fail("Тег не найден");                        // fail
+            return Result.Fail("Тег не найден");
 
         tag.Name = cleanName;
         _db.Tags.Update(tag);
         await _db.SaveChangesAsync();
-        await _audit.LogAsync("РЕДАКТИРОВАНИЕ_ТЕГА", $"Тег id={id} «{cleanName}»"); // ← ДОБАВИТЬ
+        await _audit.LogAsync("РЕДАКТИРОВАНИЕ_ТЕГА", $"Тег id={id} «{cleanName}»");
         return Result.Success();
     }
 
@@ -82,18 +82,17 @@ public class TagService : ITagService
     {
         var tag = await _db.Tags.Include(t => t.ArticleTags).FirstOrDefaultAsync(t => t.Id == id);
         if (tag is null)
-            return Result<int>.Fail("Тег не найден");                    // fail
+            return Result<int>.Fail("Тег не найден");
 
         if (tag.ArticleTags?.Count > 0)
             _db.ArticleTags.RemoveRange(tag.ArticleTags);
 
         _db.Tags.Remove(tag);
         await _db.SaveChangesAsync();
-        await _audit.LogAsync("УДАЛЕНИЕ_ТЕГА", $"Тег id={id}");          // ← ДОБАВИТЬ (после каскада+Save, до return Success)
+        await _audit.LogAsync("УДАЛЕНИЕ_ТЕГА", $"Тег id={id}");
         return Result<int>.Success(tag.Id);
     }
 
-    // ExistsByNameAsync (БД-правило уникальности — не успешное действие пользователя, не валидация; аудит НЕ добавляю — правильно)
     public async Task<bool> ExistsByNameAsync(string name, int? excludeId = null)
     {
         var upper = name?.ToUpperInvariant();

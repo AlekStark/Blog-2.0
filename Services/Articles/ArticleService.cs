@@ -15,20 +15,19 @@ public class ArticleService : IArticleService
     private readonly BlogContext _db;
     private readonly ILogger<ArticleService> _log;
     private readonly IUserActionLogger _audit;
-    private readonly IValidator<ArticleCreateViewModel> _validator;      // Create — общий контракт (Validate)
-    private readonly IArticleEditValidator _editValidator;                // ← ДОБАВЛЕНО поле: Edit — узкий контракт (ValidateEdit)
+    private readonly IValidator<ArticleCreateViewModel> _validator;
+    private readonly IArticleEditValidator _editValidator;
 
     public ArticleService(BlogContext db, ILogger<ArticleService> log, IUserActionLogger audit,
-                          IValidator<ArticleCreateViewModel> validator, IArticleEditValidator editValidator)  // ← + параметр
+                          IValidator<ArticleCreateViewModel> validator, IArticleEditValidator editValidator)
     {
         _db = db;
         _log = log;
         _audit = audit;
         _validator = validator;
-        _editValidator = editValidator;                                    // ← ДОБАВЛЕНО присвоение
+        _editValidator = editValidator;
     }
 
-    // ─── Чтение списка (пока здесь; шаг 2 — репозиторий чтения) ───
     public async Task<List<Article>> GetAllAsync() =>
         await _db.Articles
             .Include(a => a.Author)
@@ -36,16 +35,15 @@ public class ArticleService : IArticleService
             .OrderByDescending(a => a.CreatedAt)
             .ToListAsync();
 
-    // ─── БИЗНЕС 3.1–3.4: создание (валидация по полям — общий валидатор) ───
     public async Task<Result> CreateAsync(ArticleCreateViewModel model, int currentUserId)
     {
-        var errors = _validator.Validate(model);              // общий контракт: Validate(ArticleCreateViewModel) — есть
+        var errors = _validator.Validate(model);
         if (errors.Count > 0)
-            return Result.Fail(errors[0].Error);              // индивидуальный текст поля
+            return Result.Fail(errors[0].Error);
 
         var tags = await LoadTagsAsync(model.SelectedTagIds);
         if (tags.Count != model.SelectedTagIds?.Distinct().Count())
-            return Result.Fail("Один или несколько выбранных тегов не найдены");   // БД-правило — сервис
+            return Result.Fail("Один или несколько выбранных тегов не найдены");
 
         var article = new Article
         {
@@ -63,14 +61,13 @@ public class ArticleService : IArticleService
         return Result.Success();
     }
 
-    // ─── БИЗНЕС 6.1–6.3: редактирование (валидация — УЗКИЙ _editValidator, не общий; право — CanEditAsync) ───
     public async Task<Result> EditAsync(int id, ArticleEditViewModel model, int currentUserId, bool isAdminOrModerator)
     {
         if (id != model.Id) return Result.Fail("ID статьи в URL и теле запроса не совпадают");
 
-        var errors = _editValidator.ValidateEdit(model);      // ← ИСПРАВЛЕНО (CS1061:71): было _validator.ValidateEdit — нет в общем IValidator<T>; теперь IArticleEditValidator.ValidateEdit — есть в узком интерфейсе
+        var errors = _editValidator.ValidateEdit(model);
         if (errors.Count > 0)
-            return Result.Fail(errors[0].Error);              // индивидуальный текст поля
+            return Result.Fail(errors[0].Error);
 
         var article = await _db.Articles
             .Include(a => a.ArticleTags)
@@ -103,7 +100,6 @@ public class ArticleService : IArticleService
         return Result.Success();
     }
 
-    // ─── БИЗНЕС 7.1–7.3: удаление (полей валидировать нет; право/каскад/Save — сервис) ───
     public async Task<Result<int>> DeleteAsync(int id, int currentUserId, bool isAdminOrModerator)
     {
         var article = await _db.Articles
@@ -127,14 +123,12 @@ public class ArticleService : IArticleService
         return Result<int>.Success(articleId);
     }
 
-    // ─── Права на объект (одно место; не трогаю) ───
     public async Task<bool> CanEditAsync(int articleId, int userId, bool isAdminOrModerator)
     {
         var isOwner = await _db.Articles.AnyAsync(a => a.Id == articleId && a.AuthorId == userId);
         return isAdminOrModerator || isOwner;
     }
 
-    // ─── Вспомогательные (загрузка тегов — осталась; ValidateDataAsync УДАЛЁН — валидатор) ───
     private async Task<List<Tag>> LoadTagsAsync(List<int>? tagIds)
     {
         if (tagIds is null || !tagIds.Any()) return new List<Tag>();

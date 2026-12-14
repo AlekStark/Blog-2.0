@@ -14,5 +14,5 @@ public class LoginViewModel
     [Display(Name = "Запомнить меня")]
     public bool RememberMe { get; set; }
 
-    public string? ReturnUrl { get; set; } // Куда перенаправить после входа
+    //public string? ReturnUrl { get; set; }
 }
