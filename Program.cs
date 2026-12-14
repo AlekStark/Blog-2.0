@@ -124,7 +124,10 @@ public class Program
                 pattern: "{controller=Home}/{action=Index}/{id?}")
                 .WithStaticAssets();
             app.MapFallbackToController("NotFound", "Error");
-
+            /*app.MapGet("/boom", () =>
+             {
+                 throw new InvalidOperationException("Тестовый сбой");
+             });*/
             app.Run();
         }
         catch (Exception ex)
