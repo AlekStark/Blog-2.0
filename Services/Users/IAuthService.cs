@@ -8,7 +8,7 @@ namespace Blog.Services.Users;
 public interface IAuthService
 {
     // Регистрация нового пользователя
-    Task<Result> RegisterAsync(RegisterViewModel model);
+    Task<Result<int>> RegisterAsync(RegisterViewModel model);
 
     // Вход пользователя (возвращает JWT-токен)
     Task<Result<string>> LoginAsync(LoginViewModel model);

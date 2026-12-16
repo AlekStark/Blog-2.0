@@ -4,6 +4,8 @@ namespace Blog.ViewModels.Users;
 
 public class RegisterViewModel
 {
+    public int? Id { get; set; }
+
     [Required]
     [Display(Name = "Логин")]
     public required string Username { get; set; }

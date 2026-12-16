@@ -68,12 +68,17 @@ public class UserService : IUserService
         // Смена роли (только админ) — сервис (детали edit — один аудит успешного редактирования ниже)
         if (isAdmin && !string.IsNullOrEmpty(model.Role))
         {
-            var newRole = await _db.Roles.FirstOrDefaultAsync(r => r.Name == model.Role);
-            if (newRole != null)
+            var newRole = await _db.Roles
+                .FirstOrDefaultAsync(r => r.Name != null && r.Name.Equals(model.Role, StringComparison.OrdinalIgnoreCase));
+            if (newRole is not null)
             {
                 user.UserRoles ??= new List<UserRole>();
                 user.UserRoles.Clear();
                 user.UserRoles.Add(new UserRole { RoleId = newRole.Id });
+            }
+            else
+            {
+                return Result.Fail($"Роль «{model.Role}» не найдена");
             }
         }
 

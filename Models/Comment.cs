@@ -9,5 +9,5 @@ public class Comment
     public User? User { get; set; }
     public required string Content { get; set; }
     public DateTime CreatedAt { get; set; }
-    public DateTime UpdatedAt { get; internal set; }
+    public DateTime UpdatedAt { get; set; }
 }

@@ -25,18 +25,18 @@ public class AuthService : IAuthService
     }
 
     // Регистрация
-    public async Task<Result> RegisterAsync(RegisterViewModel model)
+    public async Task<Result<int>> RegisterAsync(RegisterViewModel model)
     {
         if (string.IsNullOrWhiteSpace(model.Username) || string.IsNullOrWhiteSpace(model.Email) || string.IsNullOrWhiteSpace(model.Password))
-            return Result.Fail("Все поля обязательны для заполнения");
+            return Result<int>.Fail("Все поля обязательны для заполнения");
 
         // Уникальность логина
         if (await _db.Users.AnyAsync(u => u.Username == model.Username))
-            return Result.Fail("Пользователь с таким логином уже существует");
+            return Result<int>.Fail("Пользователь с таким логином уже существует");
 
         // Уникальность email
         if (await _db.Users.AnyAsync(u => u.Email == model.Email))
-            return Result.Fail("Пользователь с таким email уже существует");
+            return Result<int>.Fail("Пользователь с таким email уже существует");
 
         // Хешируем пароль
         var (_, passwordHash) = PasswordHasher.HashPassword(model.Password);
@@ -60,7 +60,7 @@ public class AuthService : IAuthService
         _db.Users.Add(user);
         await _db.SaveChangesAsync();
 
-        return Result.Success();
+        return Result<int>.Success(user.Id);
     }
 
     // Вход
